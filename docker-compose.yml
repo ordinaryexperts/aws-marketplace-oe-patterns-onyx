@@ -1,0 +1,22 @@
+services:
+  devenv:
+    build: .
+    volumes:
+    - .:/code
+    - /var/run/docker.sock:/var/run/docker.sock
+    - ${HOME}/.aws:/root/.aws:ro
+    environment:
+      - AWS_ACCESS_KEY_ID
+      - AWS_DEFAULT_REGION
+      - AWS_PROFILE
+      - AWS_REGION
+      - AWS_SECRET_ACCESS_KEY
+      - AWS_SESSION_TOKEN
+      - TEMPLATE_VERSION
+      - TEST_ADMIN_EMAIL
+      - TEST_ADMIN_PASSWORD
+      - TEST_BASE_URL
+      - TEST_STACK_NAME
+      - USER
+  ami:
+    build: ./packer

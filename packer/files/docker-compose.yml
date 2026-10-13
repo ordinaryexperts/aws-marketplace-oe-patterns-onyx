@@ -1,0 +1,223 @@
+# Onyx on AWS — pattern-owned Docker Compose file.
+#
+# Derived from upstream deployment/docker_compose/docker-compose.template.yml
+# (Onyx v4.9.0) with the bundled data services removed: PostgreSQL, OpenSearch,
+# Redis, MinIO/SeaweedFS, and certbot are replaced by Aurora, Amazon OpenSearch
+# Service, ElastiCache, S3, and the ALB. nginx stays as the single ALB target
+# so /api and / can be routed to the two app containers.
+#
+# *_PLACEHOLDER image tags are substituted at AMI build time by
+# packer/ubuntu_2404_appinstall.sh. Runtime settings come from /opt/onyx/.env,
+# written by cdk/onyx/user_data.sh at first boot (the instance is replaced, not reconfigured).
+#
+# Every service reads the whole .env (including DB and SMTP credentials) for simplicity, so
+# those values are visible to `docker inspect` on the single-tenant instance.
+name: onyx
+
+x-logging: &awslogs
+  driver: awslogs
+  options:
+    awslogs-region: "${AWS_REGION}"
+    awslogs-group: "${ASG_APP_LOG_GROUP}"
+    awslogs-create-group: "false"
+    tag: "${INSTANCE_ID}-{{.Name}}"
+    # Availability over log completeness: never stall a container's stdout on CloudWatch.
+    mode: "non-blocking"
+    max-buffer-size: "4m"
+
+services:
+  api_server:
+    image: onyxdotapp/onyx-backend:ONYX_VERSION_PLACEHOLDER
+    command: >
+      /bin/sh -c "alembic upgrade head &&
+      echo \"Starting Onyx Api Server\" &&
+      uvicorn onyx.main:app --host 0.0.0.0 --port 8080"
+    env_file:
+      - /opt/onyx/.env
+    depends_on:
+      - inference_model_server
+    restart: unless-stopped
+    volumes:
+      - api_server_logs:/var/log/onyx
+      - /opt/onyx/seed_bedrock.py:/opt/onyx/seed_bedrock.py:ro
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')",
+        ]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+      start_period: 600s
+    deploy:
+      resources:
+        limits:
+          memory: 4g
+    logging: *awslogs
+
+  background:
+    image: onyxdotapp/onyx-backend:ONYX_VERSION_PLACEHOLDER
+    command: /app/scripts/supervisord_entrypoint.sh
+    env_file:
+      - /opt/onyx/.env
+    environment:
+      - API_SERVER_PROTOCOL=http
+      - API_SERVER_HOST=api_server
+    depends_on:
+      - api_server
+      - inference_model_server
+      - indexing_model_server
+    restart: unless-stopped
+    volumes:
+      - background_logs:/var/log/onyx
+    deploy:
+      resources:
+        limits:
+          memory: 10g
+    logging: *awslogs
+
+  web_server:
+    image: onyxdotapp/onyx-web-server:ONYX_VERSION_PLACEHOLDER
+    env_file:
+      - /opt/onyx/.env
+    environment:
+      - INTERNAL_URL=http://api_server:8080
+      - NODE_OPTIONS=--max-old-space-size=4096
+    depends_on:
+      - api_server
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('http').get('http://127.0.0.1:3000/', (r) => process.exit(r.statusCode < 500 ? 0 : 1)).on('error', () => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    logging: *awslogs
+
+  inference_model_server:
+    image: onyxdotapp/onyx-model-server:ONYX_VERSION_PLACEHOLDER
+    env_file:
+      - /opt/onyx/.env
+    restart: unless-stopped
+    volumes:
+      - model_cache_huggingface:/app/.cache/huggingface/
+      - inference_model_server_logs:/var/log/onyx
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:9000/api/health')",
+        ]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 600s
+    deploy:
+      resources:
+        limits:
+          memory: 5g
+    logging: *awslogs
+
+  indexing_model_server:
+    image: onyxdotapp/onyx-model-server:ONYX_VERSION_PLACEHOLDER
+    env_file:
+      - /opt/onyx/.env
+    environment:
+      - INDEXING_ONLY=True
+    restart: unless-stopped
+    volumes:
+      - indexing_huggingface_model_cache:/app/.cache/huggingface/
+      - indexing_model_server_logs:/var/log/onyx
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:9000/api/health')",
+        ]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 600s
+    deploy:
+      resources:
+        limits:
+          memory: 5g
+    logging: *awslogs
+
+  nginx:
+    image: nginx:1.25.5-alpine
+    env_file:
+      - /opt/onyx/.env
+    depends_on:
+      - api_server
+      - web_server
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - /opt/onyx/nginx:/nginx-templates:ro
+    command: /bin/sh /nginx-templates/run-nginx.sh
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "--quiet",
+          "--tries=1",
+          "--spider",
+          "http://127.0.0.1/nginx-health",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    logging: *awslogs
+
+  code-interpreter:
+    image: onyxdotapp/code-interpreter:CODE_INTERPRETER_VERSION_PLACEHOLDER
+    command: ["bash", "./entrypoint.sh", "code-interpreter-api"]
+    env_file:
+      - /opt/onyx/.env
+    environment:
+      # Pin the per-execution sandbox image (upstream leaves the tag floating). Must match the
+      # pre-pull in packer/ubuntu_2404_appinstall.sh or the baked image is ignored.
+      - PYTHON_EXECUTOR_DOCKER_IMAGE=onyxdotapp/python-executor-sci:CODE_INTERPRETER_VERSION_PLACEHOLDER
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import json,urllib.request; r = json.load(urllib.request.urlopen('http://localhost:8000/health', timeout=5)); raise SystemExit(0 if r['status'] == 'ok' else 1)",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+    # docker-out-of-docker execution mode, as upstream ships it
+    user: root
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    logging: *awslogs
+
+volumes:
+  api_server_logs:
+  background_logs:
+  inference_model_server_logs:
+  indexing_model_server_logs:
+  model_cache_huggingface:
+  indexing_huggingface_model_cache:

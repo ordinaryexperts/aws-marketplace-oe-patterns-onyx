@@ -1,0 +1,176 @@
+SCRIPT_VERSION=1.10.3
+SCRIPT_PREINSTALL=ubuntu_2204_2404_preinstall.sh
+SCRIPT_POSTINSTALL=ubuntu_2204_2404_postinstall.sh
+ONYX_VERSION=v4.9.0
+CODE_INTERPRETER_VERSION=0.4.8
+
+set -e
+
+# preinstall steps
+curl -fsS -O "https://raw.githubusercontent.com/ordinaryexperts/aws-marketplace-utilities/$SCRIPT_VERSION/packer_provisioning_scripts/$SCRIPT_PREINSTALL"
+chmod +x $SCRIPT_PREINSTALL
+# arm64 builder: without --use-graviton the preinstall fetches amd64 AWS CLI / CloudWatch agent
+./$SCRIPT_PREINSTALL --use-graviton
+rm $SCRIPT_PREINSTALL
+
+# aws cloudwatch: system logs only. Container stdout/stderr goes to the
+# application log group through the Docker awslogs driver (see docker-compose.yml).
+cat <<EOF > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
+{
+  "agent": {
+    "metrics_collection_interval": 60,
+    "run_as_user": "root",
+    "logfile": "/opt/aws/amazon-cloudwatch-agent/logs/amazon-cloudwatch-agent.log"
+  },
+  "metrics": {
+    "metrics_collected": {
+      "collectd": {
+        "metrics_aggregation_interval": 60
+      },
+      "disk": {
+        "measurement": ["used_percent"],
+        "metrics_collection_interval": 60,
+        "resources": ["*"]
+      },
+      "mem": {
+        "measurement": ["mem_used_percent"],
+        "metrics_collection_interval": 60
+      }
+    },
+    "append_dimensions": {
+      "ImageId": "\${aws:ImageId}",
+      "InstanceId": "\${aws:InstanceId}",
+      "InstanceType": "\${aws:InstanceType}",
+      "AutoScalingGroupName": "\${aws:AutoScalingGroupName}"
+    }
+  },
+  "logs": {
+    "logs_collected": {
+      "files": {
+        "collect_list": [
+          {
+            "file_path": "/opt/aws/amazon-cloudwatch-agent/logs/amazon-cloudwatch-agent.log",
+            "log_group_name": "ASG_SYSTEM_LOG_GROUP_PLACEHOLDER",
+            "log_stream_name": "{instance_id}-/opt/aws/amazon-cloudwatch-agent/logs/amazon-cloudwatch-agent.log",
+            "timezone": "UTC"
+          },
+          {
+            "file_path": "/var/log/dpkg.log",
+            "log_group_name": "ASG_SYSTEM_LOG_GROUP_PLACEHOLDER",
+            "log_stream_name": "{instance_id}-/var/log/dpkg.log",
+            "timezone": "UTC"
+          },
+          {
+            "file_path": "/var/log/apt/history.log",
+            "log_group_name": "ASG_SYSTEM_LOG_GROUP_PLACEHOLDER",
+            "log_stream_name": "{instance_id}-/var/log/apt/history.log",
+            "timezone": "UTC"
+          },
+          {
+            "file_path": "/var/log/cloud-init.log",
+            "log_group_name": "ASG_SYSTEM_LOG_GROUP_PLACEHOLDER",
+            "log_stream_name": "{instance_id}-/var/log/cloud-init.log",
+            "timezone": "UTC"
+          },
+          {
+            "file_path": "/var/log/cloud-init-output.log",
+            "log_group_name": "ASG_SYSTEM_LOG_GROUP_PLACEHOLDER",
+            "log_stream_name": "{instance_id}-/var/log/cloud-init-output.log",
+            "timezone": "UTC"
+          },
+          {
+            "file_path": "/var/log/auth.log",
+            "log_group_name": "ASG_SYSTEM_LOG_GROUP_PLACEHOLDER",
+            "log_stream_name": "{instance_id}-/var/log/auth.log",
+            "timezone": "UTC"
+          },
+          {
+            "file_path": "/var/log/syslog",
+            "log_group_name": "ASG_SYSTEM_LOG_GROUP_PLACEHOLDER",
+            "log_stream_name": "{instance_id}-/var/log/syslog",
+            "timezone": "UTC"
+          },
+          {
+            "file_path": "/var/log/amazon/ssm/amazon-ssm-agent.log",
+            "log_group_name": "ASG_SYSTEM_LOG_GROUP_PLACEHOLDER",
+            "log_stream_name": "{instance_id}-/var/log/amazon/ssm/amazon-ssm-agent.log",
+            "timezone": "UTC"
+          },
+          {
+            "file_path": "/var/log/amazon/ssm/errors.log",
+            "log_group_name": "ASG_SYSTEM_LOG_GROUP_PLACEHOLDER",
+            "log_stream_name": "{instance_id}-/var/log/amazon/ssm/errors.log",
+            "timezone": "UTC"
+          }
+        ]
+      }
+    },
+    "log_stream_name": "{instance_id}"
+  }
+}
+EOF
+
+# Install Docker CE + compose plugin (arm64 packages come from the same repo)
+apt-get update
+apt-get -y install ca-certificates curl gnupg lsb-release
+mkdir -m 0755 -p /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+echo \
+  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu \
+  $(lsb_release -cs) stable" | tee /etc/apt/sources.list.d/docker.list > /dev/null
+apt-get update
+apt-get -y install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+systemctl enable docker
+
+# Onyx runtime files (uploaded by the packer file provisioner)
+mkdir -p /opt/onyx/nginx
+cp /tmp/onyx-files/docker-compose.yml /opt/onyx/docker-compose.yml
+cp /tmp/onyx-files/nginx/app.conf.template /opt/onyx/nginx/app.conf.template
+cp /tmp/onyx-files/nginx/run-nginx.sh /opt/onyx/nginx/run-nginx.sh
+cp /tmp/onyx-files/seed_bedrock.py /opt/onyx/seed_bedrock.py
+cp /tmp/onyx-files/onyx.service /etc/systemd/system/onyx.service
+rm -rf /tmp/onyx-files
+chmod 644 /opt/onyx/docker-compose.yml /opt/onyx/nginx/app.conf.template /opt/onyx/seed_bedrock.py /etc/systemd/system/onyx.service
+chmod 755 /opt/onyx/nginx/run-nginx.sh
+sed -i "s/ONYX_VERSION_PLACEHOLDER/$ONYX_VERSION/g; s/CODE_INTERPRETER_VERSION_PLACEHOLDER/$CODE_INTERPRETER_VERSION/g" /opt/onyx/docker-compose.yml
+# Match the real placeholder names only; the file's header comment mentions "PLACEHOLDER".
+if grep -qE "(ONYX_VERSION|CODE_INTERPRETER_VERSION)_PLACEHOLDER" /opt/onyx/docker-compose.yml; then
+    echo "ERROR: unsubstituted placeholder in docker-compose.yml"; exit 1
+fi
+systemctl daemon-reload
+
+# Pre-pull all images so first boot never waits on Docker Hub. The model-server
+# image already contains the embedding model, so this is also the model download.
+cd /opt/onyx
+AWS_REGION=us-east-1 ASG_APP_LOG_GROUP=packer INSTANCE_ID=packer \
+  docker compose -f /opt/onyx/docker-compose.yml pull
+
+# Pre-pull the code-interpreter executor image: the API container pulls it on
+# first start and only reports healthy once it is present. Run it once here.
+# The executor image ref must match the compose service's PYTHON_EXECUTOR_DOCKER_IMAGE exactly,
+# otherwise the API ignores the baked image and pulls at first boot.
+docker run -d --name ci-prepull --user root \
+  -e "PYTHON_EXECUTOR_DOCKER_IMAGE=onyxdotapp/python-executor-sci:$CODE_INTERPRETER_VERSION" \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  "onyxdotapp/code-interpreter:$CODE_INTERPRETER_VERSION" bash ./entrypoint.sh code-interpreter-api
+ready=false
+for i in $(seq 1 60); do
+    if docker exec ci-prepull python -c "import json,urllib.request; r = json.load(urllib.request.urlopen('http://localhost:8000/health', timeout=5)); raise SystemExit(0 if r['status'] == 'ok' else 1)" 2>/dev/null; then
+        echo "code-interpreter executor image ready"; ready=true; break
+    fi
+    sleep 5
+done
+if [ "$ready" != true ]; then
+    echo "ERROR: code-interpreter never reported healthy; executor image was not pre-pulled"
+    docker logs ci-prepull
+    docker rm -f ci-prepull
+    exit 1
+fi
+docker rm -f ci-prepull
+docker image ls
+
+# post install steps
+curl -fsS -O "https://raw.githubusercontent.com/ordinaryexperts/aws-marketplace-utilities/$SCRIPT_VERSION/packer_provisioning_scripts/$SCRIPT_POSTINSTALL"
+chmod +x "$SCRIPT_POSTINSTALL"
+./"$SCRIPT_POSTINSTALL"
+rm $SCRIPT_POSTINSTALL

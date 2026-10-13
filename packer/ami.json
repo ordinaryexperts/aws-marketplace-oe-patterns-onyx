@@ -1,0 +1,56 @@
+{
+  "variables": {
+    "aws_access_key": "{{env `AWS_ACCESS_KEY`}}",
+    "aws_secret_key": "{{env `AWS_SECRET_KEY`}}",
+    "version": "{{env `VERSION`}}"
+  },
+  "builders": [
+    {
+      "type": "amazon-ebs",
+      "region": "us-east-1",
+      "source_ami_filter": {
+        "owners": ["099720109477"],
+        "filters": {
+          "name": "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-arm64-server-*",
+          "virtualization-type": "hvm",
+          "root-device-type": "ebs"
+        },
+        "most_recent": true
+      },
+      "instance_type": "m7g.xlarge",
+      "ssh_username": "ubuntu",
+      "ami_name": "ordinary-experts-patterns-onyx-{{user `version`}}-{{isotime \"20060102-0304\"}}",
+      "launch_block_device_mappings": [{
+        "device_name": "/dev/sda1",
+        "volume_type": "gp3",
+        "volume_size": 40,
+        "delete_on_termination": true
+      }]
+    }
+  ],
+  "provisioners": [
+    {
+      "type": "shell",
+      "inline": ["mkdir -p /tmp/onyx-files"]
+    },
+    {
+      "type": "file",
+      "source": "./packer/files/",
+      "destination": "/tmp/onyx-files"
+    },
+    {
+      "type": "shell",
+      "execute_command": "{{.Vars}} sudo -S -E bash '{{.Path}}'",
+      "script": "./packer/ubuntu_2404_appinstall.sh"
+    }
+  ],
+  "post-processors": [
+    [
+      {
+        "output": "manifest.json",
+        "strip_path": true,
+        "type": "manifest"
+      }
+    ]
+  ]
+}

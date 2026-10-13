@@ -1,0 +1,214 @@
+# AWS Marketplace Product Configuration
+# See aws-marketplace-utilities docs/plans/2024-11-27-marketplace-catalog-api-design.md for details
+
+# Fill in after creating product in AWS Marketplace Management Portal
+product_id: ""
+product_code: ""
+
+# IAM role in your prod account that allows AWS Marketplace to access your AMI
+# See design doc for role creation instructions
+ami_access_role_arn: "arn:aws:iam::879777583535:role/AWSMarketplaceAMIScanning"
+
+# Template publishing (uses existing S3 bucket)
+template_bucket: "ordinary-experts-aws-marketplace-pattern-artifacts"
+template_pattern: "onyx"
+
+# AMI metadata
+operating_system: "UBUNTU"
+operating_system_version: "24.04"
+username: "ubuntu"
+
+# CloudFormation parameter pattern
+# Version 1.0.0 becomes AsgAmiIdv100
+ami_parameter_pattern: "AsgAmiIdv{version}"
+
+# AMI delivery option settings
+recommended_instance_type: "m7g.xlarge"
+usage_instructions: "See the GitHub repository for documentation: https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-onyx"
+security_groups:
+  - IpProtocol: "tcp"
+    FromPort: 443
+    ToPort: 443
+    IpRanges:
+      - "0.0.0.0/0"
+
+# CloudFormation delivery option details
+architecture_diagram_url: "https://ordinary-experts-aws-marketplace-pattern-artifacts.s3.amazonaws.com/onyx/1.0.0/diagram.png"
+aws_calculator_url: ""
+
+# ============================================================================
+# Product Metadata (for reference - entered in AWS Marketplace Management Portal)
+# ============================================================================
+
+product_title: "Onyx on AWS by FOSSonCloud"
+
+# Set when marketing assets exist
+logo_url: ""
+
+short_description: |
+  Deploy Onyx, the open-source AI knowledge assistant, on AWS. Chat with Amazon Bedrock models, search your company's documents through dozens of connectors with retrieval-augmented generation, build custom agents, and run code in a sandboxed interpreter. Managed Aurora, ElastiCache, OpenSearch Service, and S3. No API keys required.
+
+long_description: |
+  Onyx on AWS provides a production-ready deployment of Onyx, the open-source AI knowledge assistant that connects large language models to your company's documents, applications, and people.
+
+  KEY FEATURES
+
+  - Chat with Amazon Bedrock - Amazon Bedrock is pre-configured as the default LLM provider using the EC2 instance role, so there are no API keys to create, store, or rotate. Choose the model with a CloudFormation parameter and change it later in the admin UI. The current Claude models available in your region (Sonnet, Opus, Haiku) are registered at first boot, so users can switch models from the chat dropdown.
+  - Retrieval-Augmented Generation - Index content from dozens of connectors (Google Drive, Confluence, Slack, GitHub, Jira, Notion, SharePoint, web pages, file uploads, and more) and get answers with citations back to the source documents.
+  - Custom Agents - Build assistants with their own instructions, knowledge sets, and tools, and share them with your team.
+  - Code Interpreter - Onyx's sandboxed Python code interpreter is included and enabled, so assistants can run code and analyze uploaded data.
+  - Managed Data Services - PostgreSQL on Amazon Aurora, Redis on Amazon ElastiCache, document and vector search on Amazon OpenSearch Service, and file storage on Amazon S3. No databases run on the instance.
+  - Secure by Default - HTTPS via an Application Load Balancer with your ACM certificate, private VPC networking for all data services, generated credentials held in AWS Secrets Manager, and IAM authentication to OpenSearch and S3 through the instance role.
+  - Email via Amazon SES - Invitations, verification, and notification email are sent through SES using a domain identity created by the stack.
+  - Graviton - Runs on an arm64 Ubuntu 24.04 AMI with the Onyx containers and embedding model pre-pulled, on cost-efficient Graviton instances.
+
+  INFRASTRUCTURE
+
+  CloudFormation deploys: VPC (or uses existing), Application Load Balancer with ACM certificate, Auto Scaling Group with a single Graviton instance, Aurora PostgreSQL cluster, ElastiCache Redis cluster, Amazon OpenSearch Service domain, S3 bucket, SES domain identity with Easy DKIM, Route 53 DNS record, CloudWatch Logs, AWS Secrets Manager secrets, and IAM roles.
+
+  IAM PERMISSIONS
+
+  EC2 Instance Role permissions:
+  - AmazonSSMManagedInstanceCore - Systems Manager Session Manager access
+  - CloudWatch Logs/Metrics - Stream container and system logs and publish metrics
+  - Secrets Manager - Read the generated database, SMTP, and application secrets
+  - Amazon Bedrock - InvokeModel, InvokeModelWithResponseStream, and list/get model and inference profile metadata
+  - Amazon OpenSearch Service - HTTP access to the stack's domain (es:ESHttp*)
+  - Amazon S3 - Object read/write and listing on the stack's file store bucket
+
+  Lambda Role (SES SMTP password derivation custom resource):
+  - AWSLambdaBasicExecutionRole - CloudWatch Logs access
+  - SesInstanceUserCreateSecretPolicy - secretsmanager ListSecrets, CreateSecret, GetSecretValue, and UpdateSecret on the stack's own SES secret, to store the derived SMTP password
+
+  IAM User (SesInstanceUser):
+  - The stack creates an IAM user with an access key. The access key is the SMTP credential Onyx uses to send mail through SES; the derived password is stored in Secrets Manager.
+  - Inline policy AllowSendEmail - ses:SendEmail and ses:SendRawEmail
+
+  All IAM roles follow least-privilege principles.
+
+  EXTERNAL CONNECTIONS
+
+  - Amazon Bedrock in the stack's region is called for every chat request. Prompts and retrieved document passages are sent to the selected Bedrock model. Prompts stay within AWS; Amazon Bedrock does not store or train on them. Cross-region inference profiles (us., eu., apac.) may route a request to another region in the same geography. Nothing is sent outside AWS unless you configure another LLM provider or a connector to an external system.
+  - Connectors you configure (for example Google Drive or Slack) connect to those services with credentials you provide.
+  - No telemetry or customer data is sent to Ordinary Experts.
+
+  GETTING STARTED
+
+  1. Enable access to your chosen model on the Amazon Bedrock "Model access" page in the region where you will deploy
+  2. Launch the CloudFormation stack with your DNS and certificate details
+  3. Wait about 20 minutes for deployment; the OpenSearch Service domain is the long pole
+  4. Open your configured hostname and register the first user, who becomes the admin
+  5. Add connectors and invite users under the Admin panel
+
+highlights:
+  - "Amazon Bedrock Built In - Chat with Claude and other Bedrock models through the instance role; no API keys to manage; prompts stay within AWS and Bedrock does not store or train on them"
+  - "Knowledge Search with Citations - Retrieval-augmented generation over dozens of connectors including Google Drive, Confluence, Slack, GitHub, Jira, Notion, and SharePoint"
+  - "Agents and Code Interpreter - Build custom assistants with their own knowledge and tools, including a sandboxed Python code interpreter for data analysis"
+  - "Fully Managed Data Layer - Aurora PostgreSQL, ElastiCache Redis, OpenSearch Service, and S3 replace the bundled databases, so the instance holds no state"
+  - "Production Ready - HTTPS with your ACM certificate, Secrets Manager, SES email, CloudWatch logging, and Session Manager access on a Graviton instance"
+
+support_description: |
+  Support provided by Ordinary Experts
+
+  FREE ONBOARDING: We offer a complimentary one-hour onboarding session via Zoom to help you get started with your deployment, configure your environment, and answer any questions.
+
+  ONGOING SUPPORT: After onboarding, support is available via email. We respond within 2 business days. For urgent production issues, include "URGENT" in your email subject.
+
+  Documentation: https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-onyx
+  Issues & Bug Reports: https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-onyx/issues
+  Email: support@ordinaryexperts.com
+
+  Troubleshooting resources:
+  - CloudWatch Logs for container logs (application log group) and system logs (system log group)
+  - `systemctl status onyx` and `docker compose -f /opt/onyx/docker-compose.yml ps` on the EC2 instance
+  - AWS Systems Manager Session Manager for secure shell access
+
+# ============================================================================
+# Delivery Option Metadata
+# ============================================================================
+
+delivery_option:
+  title: "Onyx with Amazon Bedrock and managed data services"
+
+  short_description: |
+    Deploy Onyx with Amazon Bedrock as the default LLM. Includes VPC, ALB, Auto Scaling Group, Aurora PostgreSQL, ElastiCache Redis, OpenSearch Service, S3, SES, Route 53 DNS, and CloudWatch logging.
+
+  long_description: |
+    This CloudFormation template deploys a production-ready Onyx environment with Amazon Bedrock as the default LLM provider and all data services on managed AWS offerings.
+
+    WHAT'S DEPLOYED
+
+    - VPC with public and private subnets (or use your existing VPC)
+    - Application Load Balancer with HTTPS (requires ACM certificate)
+    - Auto Scaling Group with a single Graviton EC2 instance running the Onyx containers
+    - Aurora PostgreSQL cluster for application data
+    - ElastiCache Redis cluster for caching and task queues
+    - Amazon OpenSearch Service domain for document and vector search, authenticated with IAM
+    - S3 bucket for uploaded files and connector documents
+    - SES domain identity with Easy DKIM and SMTP credentials for outbound email
+    - Route 53 DNS record pointing to the load balancer
+    - CloudWatch Log Groups for container and system logs
+    - AWS Secrets Manager secrets for database, SMTP, and application credentials
+    - IAM roles with least-privilege permissions
+
+    FEATURES
+
+    - Amazon Bedrock pre-configured as the default LLM through the instance role; select the model with the BedrockModelId parameter
+    - Onyx code interpreter included and enabled
+    - Embedding models pre-pulled into the AMI, so first boot does not download from the internet
+    - Optional email verification for new users (RequireEmailVerification), for accounts out of the SES sandbox
+    - Systems Manager Session Manager access (no SSH keys required)
+
+    REQUIREMENTS
+
+    - Route 53 hosted zone for DNS
+    - ACM certificate for HTTPS
+    - Access enabled for the chosen model on the Amazon Bedrock "Model access" page in the deployment region
+    - The default BedrockModelId is a US cross-region inference profile; in Europe or Asia-Pacific pass the matching eu. or apac. profile
+
+    INSTANCE SIZING
+
+    - m7g.xlarge (default): 4 vCPU, 16 GB, suitable for a team deployment with the full container set
+    - m7g.2xlarge and larger: more indexing throughput and concurrent users
+    - OpenSearch Service: m6g.large.search (default); plan on about 2 GB of OpenSearch memory per GB of indexed source documents
+
+    EXTERNAL CONNECTIONS
+
+    Chat requests are sent to Amazon Bedrock in the stack's region. Connectors you configure connect to the systems you choose. No data is sent to Ordinary Experts.
+
+    Deployment takes about 20 minutes (17 minutes measured in us-east-1); the OpenSearch Service domain is the long pole.
+
+  recommended_instance_type: "m7g.xlarge"
+
+  architecture_diagram_url: "https://ordinary-experts-aws-marketplace-pattern-artifacts.s3.amazonaws.com/onyx/1.0.0/diagram.png"
+
+  usage_instructions: |
+    Full documentation: https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-onyx
+
+    QUICK START
+
+    1. In the Amazon Bedrock console for your deployment region, open "Model access"
+       and request access to the model you will use (the default is
+       us.anthropic.claude-sonnet-5-5, a US cross-region profile).
+
+    2. Launch the CloudFormation stack with required parameters:
+       - DnsHostname: Your hostname (e.g., onyx.example.com)
+       - DnsRoute53HostedZoneName: Your Route 53 hosted zone (e.g., example.com)
+       - AlbCertificateArn: ARN of an ACM certificate for HTTPS
+       - AlbIngressCidr: IP range allowed to access (0.0.0.0/0 for public)
+       - BedrockModelId: leave the default in US regions; in Europe or
+         Asia-Pacific use the eu. or apac. profile for your region
+
+    3. Wait about 20 minutes for deployment to complete; the OpenSearch
+       Service domain is the long pole
+
+    4. Open https://your-hostname and register the first user; that account
+       becomes the admin
+
+    5. Confirm the LLM under Admin > Language Models (use "Test" to verify Bedrock access),
+       then add connectors under Admin > Connectors
+
+    SUPPORT
+
+    Free 1-hour onboarding session via Zoom included.
+    Email support@ordinaryexperts.com to schedule.

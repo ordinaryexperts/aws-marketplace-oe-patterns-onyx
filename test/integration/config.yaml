@@ -1,0 +1,30 @@
+# Integration test configuration for the Onyx pattern.
+# Environment variables override these values: TEST_BASE_URL, TEST_STACK_NAME,
+# TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD, AWS_REGION.
+
+application:
+  name: "Onyx"
+  # Backend reports ONYX_VERSION from the image; must match ONYX_VERSION in packer/ubuntu_2404_appinstall.sh
+  expected_version: "v4.9.0"
+  # RequireEmailVerification stack parameter default is "false"
+  expected_requires_verification: false
+  # Must match BEDROCK_DEFAULT_MODEL_ID in cdk/onyx/onyx_stack.py (the seeded default model)
+  expected_default_model: "us.anthropic.claude-sonnet-5-5"
+  expected_provider_name: "Amazon Bedrock"
+
+aws:
+  region: "us-east-1"
+  stack_name: "oe-patterns-onyx-dylan"
+
+urls:
+  base_url: "https://onyx-dylan.dev.patterns.ordinaryexperts.com"
+
+# The first user to register becomes the Onyx admin. Tests register this account on the
+# first run and log in on later runs, so the password must stay stable for a given stack.
+test_admin:
+  email: "onyx-integration-admin@example.com"
+  password: "OnyxIntegrationTest-2026!"
+
+test:
+  request_timeout: 30
+  chat_reply_timeout_seconds: 120

@@ -1,0 +1,108 @@
+import re
+import subprocess
+from pathlib import Path
+
+UD = Path(__file__).resolve().parents[2] / "onyx" / "user_data.sh"
+
+REQUIRED_ENV = [
+    "AWS_REGION", "AWS_DEFAULT_REGION", "AWS_REGION_NAME", "INSTANCE_ID", "ASG_APP_LOG_GROUP",
+    "ONYX_SEED_BEDROCK_MODEL_ID",
+    "AUTH_TYPE", "WEB_DOMAIN", "DOMAIN", "REQUIRE_EMAIL_VERIFICATION",
+    "ENCRYPTION_KEY_SECRET", "USER_AUTH_SECRET",
+    "POSTGRES_HOST", "POSTGRES_PORT", "POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB",
+    "DB_READONLY_USER", "DB_READONLY_PASSWORD",
+    "REDIS_HOST", "REDIS_PORT",
+    "OPENSEARCH_HOST", "OPENSEARCH_REST_API_PORT", "OPENSEARCH_USE_SSL", "OPENSEARCH_VERIFY_CERTS",
+    "OPENSEARCH_AUTH_METHOD", "OPENSEARCH_AWS_REGION", "OPENSEARCH_AWS_SERVICE",
+    "USING_AWS_MANAGED_OPENSEARCH", "OPENSEARCH_INDEX_NUM_SHARDS", "OPENSEARCH_INDEX_NUM_REPLICAS",
+    "FILE_STORE_BACKEND", "S3_FILE_STORE_BUCKET_NAME", "S3_FILE_STORE_PREFIX",
+    "SMTP_SERVER", "SMTP_PORT", "SMTP_USER", "SMTP_PASS", "SMTP_STARTTLS", "EMAIL_FROM",
+    "MODEL_SERVER_HOST", "MODEL_SERVER_PORT", "INDEXING_MODEL_SERVER_HOST",
+    "CODE_INTERPRETER_BASE_URL", "ENABLE_CRAFT",
+]
+
+
+def _env_block():
+    s = UD.read_text()
+    start = s.index("cat <<EOF > /opt/onyx/.env")
+    end = s.index("\nEOF\n", start)
+    return s[start:end]
+
+
+def _env_keys():
+    return set(re.findall(r"^([A-Z_][A-Z0-9_]*)=", _env_block(), re.M))
+
+
+def test_user_data_is_valid_bash_after_substitution():
+    s = UD.read_text()
+    s = re.sub(r"\$\{[A-Za-z][A-Za-z0-9:.]*\}", "DUMMY", s)
+    subprocess.run(["bash", "-n"], input=s, text=True, check=True)
+
+
+def test_no_braced_bash_variables_that_cloudformation_would_eat():
+    # Every ${...} must be a CloudFormation reference (Param, Logical.Attr, or AWS::X),
+    # never a bash variable. Bash variables use $NAME.
+    for m in re.findall(r"\$\{([^}]*)\}", UD.read_text()):
+        assert re.fullmatch(r"[A-Za-z][A-Za-z0-9]*(\.[A-Za-z0-9.]+)?|AWS::[A-Za-z]+", m), m
+
+
+def test_env_file_contains_every_required_setting():
+    missing = set(REQUIRED_ENV) - _env_keys()
+    assert not missing, missing
+
+
+def test_env_file_values_come_from_cloudformation_or_secrets():
+    block = _env_block()
+    assert "POSTGRES_HOST=${DbCluster.Endpoint.Address}" in block
+    assert "REDIS_HOST=${RedisCluster.RedisEndpoint.Address}" in block
+    assert "OPENSEARCH_HOST=${OpenSearchServiceDomain.DomainEndpoint}" in block
+    assert "S3_FILE_STORE_BUCKET_NAME=${AssetsBucketName}" in block
+    assert "WEB_DOMAIN=https://${Hostname}" in block
+    assert "POSTGRES_PASSWORD=$DB_PASSWORD" in block
+    assert "OPENSEARCH_AUTH_METHOD=iam" in block
+    assert "OPENSEARCH_INDEX_NUM_REPLICAS=0" in block
+
+
+def test_env_file_is_root_only():
+    s = UD.read_text()
+    assert "umask 077" in s
+    assert "chmod 600 /opt/onyx/.env" in s
+
+
+def test_model_servers_must_be_healthy_before_signaling():
+    # Search and indexing need the embedding servers; /api/health alone passes before they are up.
+    s = UD.read_text()
+    for name in ("onyx-inference_model_server-1", "onyx-indexing_model_server-1"):
+        assert re.search(rf"wait_healthy {name} \d+", s), name
+    assert s.index("wait_healthy onyx-inference_model_server-1") < s.index("exec -T api_server python /opt/onyx/seed_bedrock.py")
+    assert "{{.State.Health.Status}}" in s
+
+
+def test_bedrock_seed_runs_after_health_and_is_non_fatal():
+    s = UD.read_text()
+    seed = s.index("exec -T api_server python /opt/onyx/seed_bedrock.py")
+    assert s.index("/api/health") < seed
+    assert "WARNING" in s[seed:seed + 400]
+    assert "cfn-signal --exit-code $success --stack ${AWS::StackName} --resource Asg --region ${AWS::Region}" in s
+
+
+SECRET_VARS = ["DB_SECRET", "INSTANCE_SECRET", "DB_PASSWORD", "SMTP_PASS",
+               "ENCRYPTION_KEY_SECRET", "USER_AUTH_SECRET", "DB_READONLY_PASSWORD"]
+
+
+def test_no_tracing_and_no_secret_echo():
+    s = UD.read_text()
+    assert "set -x" not in s
+    for line in s.splitlines():
+        if re.match(r"\s*(echo|printf)\b", line):
+            for v in SECRET_VARS:
+                assert f"${v}" not in line, f"secret {v} appears on an output line: {line.strip()}"
+
+
+def test_every_fetched_secret_is_required_before_use():
+    s = UD.read_text()
+    for v in ["DB_USERNAME", "DB_PASSWORD", "SMTP_USER", "SMTP_PASS",
+              "ENCRYPTION_KEY_SECRET", "USER_AUTH_SECRET", "DB_READONLY_PASSWORD"]:
+        assert re.search(rf'^require {v} "\${v}"$', s, re.M), v
+    assert s.index("require DB_READONLY_PASSWORD") < s.index("cat <<EOF > /opt/onyx/.env")
+
