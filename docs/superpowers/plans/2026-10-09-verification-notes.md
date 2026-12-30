@@ -15,6 +15,9 @@ Pre-checks before deploy:
 
 | 3 (`logs/ami-build-20261010-094909.log`) | `ami-0f3864be13085f7b2`, `…-dev-20261010-0449`: final seed (multi-model discovery, `EXCLUDED_MODEL_PATTERNS` empty). Executor image pre-pulled. |
 | prod (`logs/ami-build-20261019-154956.log`, account oe-patterns-prod) | `ami-0348d1bb59ad12155`, `ordinary-experts-patterns-onyx-1.0.0-20261019-1049`: release AMI for the 1.0.0 Marketplace submission, built from the same packer config as dev AMI 3. Pinned as `AMI_ID` on `release/1.0.0`; `develop` keeps the dev AMI. Template and diagram published to `.../onyx/1.0.0/` on 2026-10-19. |
+| Debian 13 dev (2026-12-30) | `ami-0ce254ea7ef257b61` (`…-20261230-0758`): first Debian 13 build; scan 0 BLOCK / 0 REVIEW / 65 WARN (14 from qemu-utils). Superseded. |
+| Debian 13 dev (2026-12-30) | `ami-0434e3cf753cd8d67` (`…-20261230-1043`): qemu-utils purged; scan 0/0/51. Deployed from `release/1.0.0`: CREATE_COMPLETE, target healthy, 22/22 integration tests, leak check clean, root FS 40 GiB. |
+| Debian 13 prod (2026-12-30, account oe-patterns-prod) | `ami-0570f446fc75a7a9a` (`…-20261230-1100`): same code as the dev AMI above; scan 0 BLOCK / 0 REVIEW / 48 WARN. Pinned as `AMI_ID` on `release/1.0.0`; supersedes the Ubuntu prod AMI `ami-0348d1bb59ad12155`. |
 
 ## Deploy
 
