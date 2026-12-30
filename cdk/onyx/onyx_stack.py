@@ -32,7 +32,7 @@ else:
     except:
         template_version = "CICD"
 
-AMI_ID = "ami-0f3864be13085f7b2"  # ordinary-experts-patterns-onyx-1.0.0-dev-20261010-0449 (dev)
+AMI_ID = "ami-0348d1bb59ad12155"  # ordinary-experts-patterns-onyx-1.0.0-20261019-1049 (prod)
 NEXT_RELEASE_PREFIX = "v100"
 # US cross-region inference profile; works in US regions only (regional caveat in the parameter description).
 BEDROCK_DEFAULT_MODEL_ID = "us.anthropic.claude-sonnet-5-5"

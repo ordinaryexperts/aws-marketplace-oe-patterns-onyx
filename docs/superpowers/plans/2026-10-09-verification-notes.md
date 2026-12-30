@@ -14,6 +14,7 @@ Pre-checks before deploy:
 - `make test-unit`: 48 passed. `make lint`: clean apart from the usual parameter-type warnings.
 
 | 3 (`logs/ami-build-20261010-094909.log`) | `ami-0f3864be13085f7b2`, `…-dev-20261010-0449`: final seed (multi-model discovery, `EXCLUDED_MODEL_PATTERNS` empty). Executor image pre-pulled. |
+| prod (`logs/ami-build-20261019-154956.log`, account oe-patterns-prod) | `ami-0348d1bb59ad12155`, `ordinary-experts-patterns-onyx-1.0.0-20261019-1049`: release AMI for the 1.0.0 Marketplace submission, built from the same packer config as dev AMI 3. Pinned as `AMI_ID` on `release/1.0.0`; `develop` keeps the dev AMI. Template and diagram published to `.../onyx/1.0.0/` on 2026-10-19. |
 
 ## Deploy
 

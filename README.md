@@ -4,7 +4,7 @@ _A FOSSonCloud AWS Marketplace Product_
 
 This repository contains the CDK and Packer code for the **Onyx on AWS by FOSSonCloud** pattern, a one-click AWS Marketplace deployment of [Onyx](https://github.com/onyx-dot-app/onyx), the open-source AI knowledge assistant. Onyx lets a team chat with large language models, search its own documents with citations through dozens of connectors, and build custom agents.
 
-Part of the [Ordinary Experts AWS Marketplace patterns](https://ordinaryexperts.com/products/) family.
+Part of the [FOSSonCloud](https://fossoncloud.com/) product family. Product page: <https://fossoncloud.com/products/onyx/>. Support: [support@fossoncloud.com](mailto:support@fossoncloud.com) or <https://fossoncloud.com/support/>.
 
 ## Overview
 
@@ -114,3 +114,8 @@ Change the `AsgReprovisionString` parameter to any new value and update the stac
 ## Upgrading
 
 Upgrades to new Onyx versions follow the shared process in [aws-marketplace-utilities/UPGRADE.md](https://github.com/ordinaryexperts/aws-marketplace-utilities/blob/develop/UPGRADE.md). The Onyx-specific checklist (version pins, upstream compose and nginx diffs, the Bedrock seed script's upstream dependencies, and environment variable renames) is in this repository's [CLAUDE.md](CLAUDE.md).
+
+## Support
+
+Email support is included with the subscription: [support@fossoncloud.com](mailto:support@fossoncloud.com). A complimentary one-hour onboarding session is available on request. Bug reports and feature requests go to the [GitHub issues](https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-onyx/issues); see <https://fossoncloud.com/support/> for details.
+
