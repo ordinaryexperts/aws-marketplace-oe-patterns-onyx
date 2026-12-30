@@ -1,13 +1,19 @@
-SCRIPT_VERSION=1.10.3
-SCRIPT_PREINSTALL=ubuntu_2204_2404_preinstall.sh
-SCRIPT_POSTINSTALL=ubuntu_2204_2404_postinstall.sh
+#!/bin/bash
+# Packer's execute_command invokes this as `bash <path>`, which makes any
+# shebang flags a no-op. Set errexit/nounset/xtrace/pipefail explicitly so
+# provisioning failures abort the build instead of silently shipping a
+# broken AMI. Nothing in the AMI build handles secrets, so xtrace is safe here.
+set -euxo pipefail
+
+# aws-marketplace-utilities release with the shared pre/postinstall scripts
+SCRIPT_VERSION=1.15.0
+SCRIPT_PREINSTALL=debian_13_preinstall.sh
+SCRIPT_POSTINSTALL=debian_13_postinstall.sh
 ONYX_VERSION=v4.9.0
 CODE_INTERPRETER_VERSION=0.4.8
 
-set -e
-
 # preinstall steps
-curl -fsS -O "https://raw.githubusercontent.com/ordinaryexperts/aws-marketplace-utilities/$SCRIPT_VERSION/packer_provisioning_scripts/$SCRIPT_PREINSTALL"
+curl -fsSO "https://raw.githubusercontent.com/ordinaryexperts/aws-marketplace-utilities/$SCRIPT_VERSION/packer_provisioning_scripts/$SCRIPT_PREINSTALL"
 chmod +x $SCRIPT_PREINSTALL
 # arm64 builder: without --use-graviton the preinstall fetches amd64 AWS CLI / CloudWatch agent
 ./$SCRIPT_PREINSTALL --use-graviton
@@ -110,16 +116,27 @@ cat <<EOF > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
 }
 EOF
 
-# Install Docker CE + compose plugin (arm64 packages come from the same repo)
+# Docker Engine and the compose plugin from Docker's official Debian apt repository
+# (arm64 packages come from the same repo).
+# https://docs.docker.com/engine/install/debian/#install-using-the-repository
+export DEBIAN_FRONTEND=noninteractive
+install -m 0755 -d /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+chmod a+r /etc/apt/keyrings/docker.asc
+cat <<DOCKER_SOURCES > /etc/apt/sources.list.d/docker.sources
+Types: deb
+URIs: https://download.docker.com/linux/debian
+Suites: $(. /etc/os-release && echo "$VERSION_CODENAME")
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+DOCKER_SOURCES
 apt-get update
-apt-get -y install ca-certificates curl gnupg lsb-release
-mkdir -m 0755 -p /etc/apt/keyrings
-curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
-echo \
-  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu \
-  $(lsb_release -cs) stable" | tee /etc/apt/sources.list.d/docker.list > /dev/null
-apt-get update
-apt-get -y install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+# Onyx only pulls prebuilt images, so no buildx. No Recommends: they pull in
+# docker-ce-rootless-extras (unused) and enlarge the AMI's vulnerability-scan
+# surface. apparmor is installed explicitly because Debian's kernel enables
+# AppArmor and dockerd needs apparmor_parser to load its docker-default profile.
+apt-get -y install --no-install-recommends apparmor docker-ce docker-ce-cli containerd.io docker-compose-plugin
 systemctl enable docker
 
 # Onyx runtime files (uploaded by the packer file provisioner)
@@ -170,7 +187,7 @@ docker rm -f ci-prepull
 docker image ls
 
 # post install steps
-curl -fsS -O "https://raw.githubusercontent.com/ordinaryexperts/aws-marketplace-utilities/$SCRIPT_VERSION/packer_provisioning_scripts/$SCRIPT_POSTINSTALL"
+curl -fsSO "https://raw.githubusercontent.com/ordinaryexperts/aws-marketplace-utilities/$SCRIPT_VERSION/packer_provisioning_scripts/$SCRIPT_POSTINSTALL"
 chmod +x "$SCRIPT_POSTINSTALL"
 ./"$SCRIPT_POSTINSTALL"
 rm $SCRIPT_POSTINSTALL

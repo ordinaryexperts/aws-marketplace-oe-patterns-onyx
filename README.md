@@ -27,7 +27,7 @@ The CloudFormation template creates:
 
 - A VPC with public and private subnets, or uses an existing VPC passed in through parameters.
 - An Application Load Balancer with an HTTPS listener (your ACM certificate), a health check on `/api/health`, and an idle timeout of 300 seconds.
-- An Auto Scaling Group that maintains exactly one Graviton instance (default `m7g.xlarge`) from a custom Ubuntu 24.04 arm64 AMI. The AMI has Docker installed and the images for all seven containers pre-pulled: the six Onyx images (`api_server`, `background`, `web_server`, `inference_model_server`, `indexing_model_server`, `code-interpreter`) plus nginx, and the `onyxdotapp/python-executor-sci` sandbox image the code interpreter launches.
+- An Auto Scaling Group that maintains exactly one Graviton instance (default `m7g.xlarge`) from a custom Debian 13 ("trixie") arm64 AMI. The AMI has Docker installed and the images for all seven containers pre-pulled: the six Onyx images (`api_server`, `background`, `web_server`, `inference_model_server`, `indexing_model_server`, `code-interpreter`) plus nginx, and the `onyxdotapp/python-executor-sci` sandbox image the code interpreter launches.
 - An Aurora PostgreSQL cluster, an ElastiCache Redis cluster, and an Amazon OpenSearch Service domain (default `m6g.large.search`), all in private subnets and reachable only from the instance security group.
 - An S3 bucket for the Onyx file store.
 - An SES domain identity with Easy DKIM records and an SMTP credential.

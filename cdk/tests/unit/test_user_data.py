@@ -54,7 +54,8 @@ def test_env_file_contains_every_required_setting():
 def test_env_file_values_come_from_cloudformation_or_secrets():
     block = _env_block()
     assert "POSTGRES_HOST=${DbCluster.Endpoint.Address}" in block
-    assert "REDIS_HOST=${RedisCluster.RedisEndpoint.Address}" in block
+    assert "REDIS_HOST=$REDIS_HOST" in block
+    assert "REDIS_PORT=$REDIS_PORT" in block
     assert "OPENSEARCH_HOST=${OpenSearchServiceDomain.DomainEndpoint}" in block
     assert "S3_FILE_STORE_BUCKET_NAME=${AssetsBucketName}" in block
     assert "WEB_DOMAIN=https://${Hostname}" in block
@@ -105,4 +106,11 @@ def test_every_fetched_secret_is_required_before_use():
               "ENCRYPTION_KEY_SECRET", "USER_AUTH_SECRET", "DB_READONLY_PASSWORD"]:
         assert re.search(rf'^require {v} "\${v}"$', s, re.M), v
     assert s.index("require DB_READONLY_PASSWORD") < s.index("cat <<EOF > /opt/onyx/.env")
+
+
+
+def test_redis_endpoint_wait_placeholder_precedes_the_env_file():
+    s = UD.read_text()
+    assert s.count("# REDIS_ENDPOINT_WAIT\n") == 1
+    assert s.index("# REDIS_ENDPOINT_WAIT") < s.index("cat <<EOF > /opt/onyx/.env")
 

@@ -14,9 +14,9 @@ template_bucket: "ordinary-experts-aws-marketplace-pattern-artifacts"
 template_pattern: "onyx"
 
 # AMI metadata
-operating_system: "UBUNTU"
-operating_system_version: "24.04"
-username: "ubuntu"
+operating_system: "DEBIAN"
+operating_system_version: "13"
+username: "admin"
 
 # CloudFormation parameter pattern
 # Version 1.0.0 becomes AsgAmiIdv100
@@ -60,7 +60,7 @@ long_description: |
   - Managed Data Services - PostgreSQL on Amazon Aurora, Redis on Amazon ElastiCache, document and vector search on Amazon OpenSearch Service, and file storage on Amazon S3. No databases run on the instance.
   - Secure by Default - HTTPS via an Application Load Balancer with your ACM certificate, private VPC networking for all data services, generated credentials held in AWS Secrets Manager, and IAM authentication to OpenSearch and S3 through the instance role.
   - Email via Amazon SES - Invitations, verification, and notification email are sent through SES using a domain identity created by the stack.
-  - Graviton - Runs on an arm64 Ubuntu 24.04 AMI with the Onyx containers and embedding model pre-pulled, on cost-efficient Graviton instances.
+  - Graviton - Runs on an arm64 Debian 13 AMI with the Onyx containers and embedding model pre-pulled, on cost-efficient Graviton instances.
 
   INFRASTRUCTURE
 

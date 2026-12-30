@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-SCRIPT = ROOT / "packer" / "ubuntu_2404_appinstall.sh"
+SCRIPT = ROOT / "packer" / "debian_13_appinstall.sh"
 AMI_JSON = ROOT / "packer" / "ami.json"
 
 
@@ -28,13 +28,29 @@ def test_packer_uploads_files_before_running_the_script():
     assert provisioners[1]["source"] == "./packer/files/"
     assert provisioners[1]["destination"] == "/tmp/onyx-files"
     assert provisioners[2]["type"] == "shell"
-    assert provisioners[2]["script"] == "./packer/ubuntu_2404_appinstall.sh"
+    assert provisioners[2]["script"] == "./packer/debian_13_appinstall.sh"
 
 
-def test_packer_builds_arm64_noble():
+def test_packer_builds_arm64_debian_13():
     builder = json.loads(AMI_JSON.read_text())["builders"][0]
-    assert "ubuntu-noble-24.04-arm64" in builder["source_ami_filter"]["filters"]["name"]
+    assert builder["source_ami_filter"]["owners"] == ["136693071363"]
+    assert builder["source_ami_filter"]["filters"]["name"] == "debian-13-arm64-*"
+    assert builder["ssh_username"] == "admin"
+    assert [m["device_name"] for m in builder["launch_block_device_mappings"]] == ["/dev/xvda"]
     assert builder["instance_type"].startswith("m7g.")
+
+
+def test_packer_script_uses_the_shared_debian_13_scripts():
+    s = SCRIPT.read_text()
+    assert re.search(r"^set -euxo pipefail$", s, re.M)
+    assert re.search(r"^SCRIPT_VERSION=1\.15\.0$", s, re.M)
+    assert re.search(r"^SCRIPT_PREINSTALL=debian_13_preinstall\.sh$", s, re.M)
+    assert re.search(r"^SCRIPT_POSTINSTALL=debian_13_postinstall\.sh$", s, re.M)
+    assert "download.docker.com/linux/debian" in s
+    assert "ubuntu" not in s.lower()
+    # every download of a script that gets executed must fail on HTTP errors
+    for line in re.findall(r"^curl .*SCRIPT_(?:PRE|POST)INSTALL.*$", s, re.M):
+        assert re.match(r"curl -f", line), line
 
 
 def test_preinstall_runs_in_graviton_mode():
