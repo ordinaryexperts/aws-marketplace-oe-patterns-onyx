@@ -32,7 +32,7 @@ else:
     except:
         template_version = "CICD"
 
-AMI_ID = "ami-0348d1bb59ad12155"  # ordinary-experts-patterns-onyx-1.0.0-20261019-1049 (prod)
+AMI_ID = "ami-0ce254ea7ef257b61"  # ordinary-experts-patterns-onyx-1.0.0-20261230-0758 (dev, Debian 13)
 NEXT_RELEASE_PREFIX = "v100"
 # US cross-region inference profile; works in US regions only (regional caveat in the parameter description).
 BEDROCK_DEFAULT_MODEL_ID = "us.anthropic.claude-sonnet-5-5"
