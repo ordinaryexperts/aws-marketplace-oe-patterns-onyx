@@ -19,6 +19,22 @@ chmod +x $SCRIPT_PREINSTALL
 ./$SCRIPT_PREINSTALL --use-graviton
 rm $SCRIPT_PREINSTALL
 
+# The Debian 13 EC2 image ships qemu-utils only because cloud-image-utils depends on it
+# (cloud-localds/mount-image-callback, workstation tools for building seed and disk images),
+# pulled in by the cloud-utils metapackage that cloud-initramfs-growroot depends on. Nothing
+# on an Onyx instance uses qemu, and it is the largest single source of scanner findings.
+# Root partition growth still happens at first boot: cloud-init's growpart module uses
+# growpart from cloud-guest-utils, which stays installed.
+export DEBIAN_FRONTEND=noninteractive
+apt-get -y purge qemu-utils cloud-image-utils cloud-utils cloud-initramfs-growroot
+if dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' 'qemu*' 2>/dev/null | grep -q '^ii'; then
+    echo "ERROR: a qemu package is still installed"; exit 1
+fi
+command -v growpart
+if dpkg-query -W -f='${db:Status-Abbrev}\n' cloud-init cloud-guest-utils | grep -qv '^ii'; then
+    echo "ERROR: cloud-init or cloud-guest-utils was removed"; exit 1
+fi
+
 # aws cloudwatch: system logs only. Container stdout/stderr goes to the
 # application log group through the Docker awslogs driver (see docker-compose.yml).
 cat <<EOF > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
@@ -119,7 +135,6 @@ EOF
 # Docker Engine and the compose plugin from Docker's official Debian apt repository
 # (arm64 packages come from the same repo).
 # https://docs.docker.com/engine/install/debian/#install-using-the-repository
-export DEBIAN_FRONTEND=noninteractive
 install -m 0755 -d /etc/apt/keyrings
 curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
 chmod a+r /etc/apt/keyrings/docker.asc

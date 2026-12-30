@@ -92,3 +92,14 @@ def test_executor_image_pinned_consistently():
     compose = (ROOT / "packer" / "files" / "docker-compose.yml").read_text()
     assert "PYTHON_EXECUTOR_DOCKER_IMAGE=onyxdotapp/python-executor-sci:CODE_INTERPRETER_VERSION_PLACEHOLDER" in compose
     assert 'PYTHON_EXECUTOR_DOCKER_IMAGE=onyxdotapp/python-executor-sci:$CODE_INTERPRETER_VERSION' in SCRIPT.read_text()
+
+
+def test_qemu_is_purged_but_root_growth_tooling_stays():
+    s = SCRIPT.read_text()
+    m = re.search(r"^apt-get -y purge (.+)$", s, re.M)
+    assert m, "qemu purge not found"
+    purged = m.group(1).split()
+    assert "qemu-utils" in purged
+    for keep in ("cloud-init", "cloud-guest-utils"):
+        assert keep not in purged, keep
+    assert s.index(m.group(0)) < s.index("# post install steps")
