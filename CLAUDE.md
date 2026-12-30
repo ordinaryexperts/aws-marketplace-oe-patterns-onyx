@@ -240,7 +240,7 @@ Defined in `cdk/setup.py` and `cdk/requirements.txt`:
 - `oe-patterns-cdk-common` (from GitHub; see version note above)
 
 ### Docker Base Image
-The devenv service builds from `ordinaryexperts/aws-marketplace-patterns-devenv:2.8.6`.
+The devenv service builds from `ordinaryexperts/aws-marketplace-patterns-devenv:2.8.7`.
 
 ## Files to Update When Releasing
 

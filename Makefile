@@ -26,7 +26,7 @@ deploy: build clean-cdk
 	--require-approval never \
 	--parameters AlbCertificateArn=arn:aws:acm:us-east-1:992593896645:certificate/943928d7-bfce-469c-b1bf-11561024580e \
 	--parameters AlbIngressCidr=0.0.0.0/0 \
-	--parameters AsgAmiIdv100=ami-0ce254ea7ef257b61 \
+	--parameters AsgAmiIdv100=ami-0434e3cf753cd8d67 \
 	--parameters AsgReprovisionString=20261009.1 \
 	--parameters DnsHostname=onyx-${USER}.dev.patterns.ordinaryexperts.com \
 	--parameters DnsRoute53HostedZoneName=dev.patterns.ordinaryexperts.com \
