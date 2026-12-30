@@ -18,17 +18,17 @@ update-common:
 test-unit: build
 	docker compose run -w /code/cdk --rm devenv pytest tests/unit -v
 
-# SesCreateDomainIdentity=true: the dev account has no verified dev.patterns.ordinaryexperts.com
-# identity, so the dev stack creates it (and removes it on destroy); taskcat passes "false" so a
-# taskcat stack never collides with it.
+# SesCreateDomainIdentity=false: several pattern dev stacks share the dev.patterns.ordinaryexperts.com
+# zone, and a stack that creates the domain identity collides with (or deletes, on destroy) one that
+# another stack owns. Email then only works once that identity exists and is verified.
 deploy: build clean-cdk
 	docker compose run -w /code/cdk --rm devenv cdk deploy \
 	--require-approval never \
 	--parameters AlbCertificateArn=arn:aws:acm:us-east-1:992593896645:certificate/943928d7-bfce-469c-b1bf-11561024580e \
 	--parameters AlbIngressCidr=0.0.0.0/0 \
-	--parameters AsgAmiIdv100=ami-0f3864be13085f7b2 \
+	--parameters AsgAmiIdv100=ami-0434e3cf753cd8d67 \
 	--parameters AsgReprovisionString=20261009.1 \
 	--parameters DnsHostname=onyx-${USER}.dev.patterns.ordinaryexperts.com \
 	--parameters DnsRoute53HostedZoneName=dev.patterns.ordinaryexperts.com \
 	--parameters OpenSearchServiceCreateServiceLinkedRole="false" \
-	--parameters SesCreateDomainIdentity="true"
+	--parameters SesCreateDomainIdentity="false"

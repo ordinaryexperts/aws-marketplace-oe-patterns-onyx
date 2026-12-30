@@ -1,6 +1,9 @@
-FROM debian:buster
+FROM debian:trixie
 
 ENV IN_DOCKER=true
-COPY setup.sh /tmp/setup.sh
-RUN bash /tmp/setup.sh
-RUN rm -f /tmp/setup.sh
+
+RUN apt-get update && apt-get install -y curl ca-certificates lsb-release
+COPY files/ /tmp/onyx-files/
+COPY debian_13_appinstall.sh /tmp/debian_13_appinstall.sh
+RUN bash /tmp/debian_13_appinstall.sh
+RUN rm -f /tmp/debian_13_appinstall.sh

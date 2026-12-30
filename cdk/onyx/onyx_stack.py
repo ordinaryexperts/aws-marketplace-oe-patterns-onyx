@@ -32,7 +32,7 @@ else:
     except:
         template_version = "CICD"
 
-AMI_ID = "ami-0f3864be13085f7b2"  # ordinary-experts-patterns-onyx-1.0.0-dev-20261010-0449 (dev)
+AMI_ID = "ami-0434e3cf753cd8d67"  # ordinary-experts-patterns-onyx-1.0.0-20261230-1043 (dev, Debian 13)
 NEXT_RELEASE_PREFIX = "v100"
 # US cross-region inference profile; works in US regions only (regional caveat in the parameter description).
 BEDROCK_DEFAULT_MODEL_ID = "us.anthropic.claude-sonnet-5-5"
@@ -185,13 +185,19 @@ class OnyxStack(Stack):
 
         with open("onyx/user_data.sh") as f:
             user_data = f.read()
+        # Look the Redis endpoint up at boot: Fn::GetAtt RedisEndpoint.* can resolve
+        # empty when the launch template is created before the cluster has an endpoint.
+        if user_data.count("# REDIS_ENDPOINT_WAIT\n") != 1:
+            raise ValueError("onyx/user_data.sh must contain exactly one '# REDIS_ENDPOINT_WAIT' line")
+        user_data = user_data.replace("# REDIS_ENDPOINT_WAIT\n", redis.wait_for_endpoint_user_data())
         asg = Asg(
             self,
             "Asg",
-            additional_iam_role_policies=[bedrock_policy, opensearch_policy, bucket_policy],
+            additional_iam_role_policies=[bedrock_policy, opensearch_policy, bucket_policy, redis.describe_policy()],
             ami_id=AMI_ID,
             ami_id_param_name_suffix=NEXT_RELEASE_PREFIX,
-            create_and_update_timeout_minutes=30,
+            # 30 minutes for migrations and container start-up, plus the Redis endpoint wait (5).
+            create_and_update_timeout_minutes=35,
             default_instance_type="m7g.xlarge",
             # Onyx needs ~16 GB: drop burstable/compute-optimized families and the medium/large sizes
             # (".large" with the dot so xlarge survives the endswith filter).
@@ -199,6 +205,8 @@ class OnyxStack(Stack):
             excluded_instance_sizes=[".medium", ".large"],
             imds_hop_limit=2,
             # Same size as the AMI; the mapping exists to force an encrypted gp3 root volume.
+            # The Debian 13 AMI's root device is /dev/xvda (cdk-common defaults to Ubuntu's /dev/sda1).
+            root_volume_device_name="/dev/xvda",
             root_volume_size=40,
             secret_arns=[
                 db_secret.secret_arn(),

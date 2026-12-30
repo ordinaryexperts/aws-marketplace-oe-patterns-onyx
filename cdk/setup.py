@@ -3,7 +3,7 @@ import setuptools
 CDK_VERSION="2.225.0"
 # Released cdk-common. During development the local cdk-common checkout can be mounted over it
 # checkout is mounted over this via docker-compose.override.yml.
-OE_PATTERNS_CDK_COMMON_VERSION="4.6.0"
+OE_PATTERNS_CDK_COMMON_VERSION="4.11.0"
 
 setuptools.setup(
     name="onyx",

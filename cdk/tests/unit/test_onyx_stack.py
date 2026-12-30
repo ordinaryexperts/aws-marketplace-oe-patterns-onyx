@@ -103,9 +103,29 @@ def test_data_services_accept_traffic_only_from_the_instance():
         assert props["SourceSecurityGroupId"] == {"Ref": "AsgSg"}
 
 
-def test_root_volume_is_encrypted_gp3():
-    mapping = _launch_template(synth())["Properties"]["LaunchTemplateData"]["BlockDeviceMappings"][0]["Ebs"]
-    assert mapping == {"Encrypted": True, "VolumeSize": 40, "VolumeType": "gp3"}
+def test_root_volume_is_encrypted_gp3_on_the_debian_root_device():
+    mapping = _launch_template(synth())["Properties"]["LaunchTemplateData"]["BlockDeviceMappings"][0]
+    # Debian 13's root device; with Ubuntu's /dev/sda1 the mapping would add a second, unused volume.
+    assert mapping["DeviceName"] == "/dev/xvda"
+    assert mapping["Ebs"] == {"Encrypted": True, "VolumeSize": 40, "VolumeType": "gp3"}
+
+
+def _user_data(t):
+    return _launch_template(t)["Properties"]["LaunchTemplateData"]["UserData"]["Fn::Base64"]["Fn::Sub"][0]
+
+
+def test_redis_endpoint_is_looked_up_at_boot():
+    t = synth()
+    ud = _user_data(t)
+    assert "describe-cache-clusters" in ud
+    assert "${RedisCluster.RedisEndpoint" not in ud
+    assert "# REDIS_ENDPOINT_WAIT" not in ud
+    # The lookup must run before the .env that consumes $REDIS_HOST is written.
+    assert ud.index("describe-cache-clusters") < ud.index("cat <<EOF > /opt/onyx/.env")
+    policies = t.to_json()["Resources"]["AsgInstanceRole"]["Properties"]["Policies"]
+    describe = [p for p in policies if p["PolicyName"] == "AllowDescribeRedisCluster"]
+    assert len(describe) == 1
+    assert describe[0]["PolicyDocument"]["Statement"][0]["Action"] == "elasticache:DescribeCacheClusters"
 
 
 def test_first_use_instructions_output():
@@ -125,7 +145,7 @@ def test_asg_waits_for_database_and_search_domain():
     assert "DbPrimaryInstance" in asg["DependsOn"]
     assert "OpenSearchServiceDomain" in asg["DependsOn"]
     assert "SesGenerateSMTPPasswordCustomResource" in asg["DependsOn"]
-    assert asg["CreationPolicy"]["ResourceSignal"]["Timeout"] == "PT30M"
+    assert asg["CreationPolicy"]["ResourceSignal"]["Timeout"] == "PT35M"
 
 
 def test_lambda_runtimes_are_supported():

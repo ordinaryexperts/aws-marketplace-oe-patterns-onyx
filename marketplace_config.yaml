@@ -14,9 +14,9 @@ template_bucket: "ordinary-experts-aws-marketplace-pattern-artifacts"
 template_pattern: "onyx"
 
 # AMI metadata
-operating_system: "UBUNTU"
-operating_system_version: "24.04"
-username: "ubuntu"
+operating_system: "DEBIAN"
+operating_system_version: "13"
+username: "admin"
 
 # CloudFormation parameter pattern
 # Version 1.0.0 becomes AsgAmiIdv100
@@ -60,7 +60,7 @@ long_description: |
   - Managed Data Services - PostgreSQL on Amazon Aurora, Redis on Amazon ElastiCache, document and vector search on Amazon OpenSearch Service, and file storage on Amazon S3. No databases run on the instance.
   - Secure by Default - HTTPS via an Application Load Balancer with your ACM certificate, private VPC networking for all data services, generated credentials held in AWS Secrets Manager, and IAM authentication to OpenSearch and S3 through the instance role.
   - Email via Amazon SES - Invitations, verification, and notification email are sent through SES using a domain identity created by the stack.
-  - Graviton - Runs on an arm64 Ubuntu 24.04 AMI with the Onyx containers and embedding model pre-pulled, on cost-efficient Graviton instances.
+  - Graviton - Runs on an arm64 Debian 13 AMI with the Onyx containers and embedding model pre-pulled, on cost-efficient Graviton instances.
 
   INFRASTRUCTURE
 
@@ -90,7 +90,7 @@ long_description: |
 
   - Amazon Bedrock in the stack's region is called for every chat request. Prompts and retrieved document passages are sent to the selected Bedrock model. Prompts stay within AWS; Amazon Bedrock does not store or train on them. Cross-region inference profiles (us., eu., apac.) may route a request to another region in the same geography. Nothing is sent outside AWS unless you configure another LLM provider or a connector to an external system.
   - Connectors you configure (for example Google Drive or Slack) connect to those services with credentials you provide.
-  - No telemetry or customer data is sent to Ordinary Experts.
+  - No telemetry or customer data is sent to FOSSonCloud.
 
   GETTING STARTED
 
@@ -107,16 +107,25 @@ highlights:
   - "Fully Managed Data Layer - Aurora PostgreSQL, ElastiCache Redis, OpenSearch Service, and S3 replace the bundled databases, so the instance holds no state"
   - "Production Ready - HTTPS with your ACM certificate, Secrets Manager, SES email, CloudWatch logging, and Session Manager access on a Graviton instance"
 
+resources:
+  - name: "FOSSonCloud Product Page"
+    url: "https://fossoncloud.com/products/onyx/"
+  - name: "GitHub Source Code and Documentation"
+    url: "https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-onyx"
+  - name: "Onyx Homepage"
+    url: "https://www.onyx.app/"
+
 support_description: |
-  Support provided by Ordinary Experts
+  Support provided by FOSSonCloud (https://fossoncloud.com/products/onyx/)
 
   FREE ONBOARDING: We offer a complimentary one-hour onboarding session via Zoom to help you get started with your deployment, configure your environment, and answer any questions.
 
   ONGOING SUPPORT: After onboarding, support is available via email. We respond within 2 business days. For urgent production issues, include "URGENT" in your email subject.
 
+  Product page: https://fossoncloud.com/products/onyx/
   Documentation: https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-onyx
   Issues & Bug Reports: https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-onyx/issues
-  Email: support@ordinaryexperts.com
+  Email: support@fossoncloud.com
 
   Troubleshooting resources:
   - CloudWatch Logs for container logs (application log group) and system logs (system log group)
@@ -211,4 +220,5 @@ delivery_option:
     SUPPORT
 
     Free 1-hour onboarding session via Zoom included.
-    Email support@ordinaryexperts.com to schedule.
+    Email support@fossoncloud.com to schedule.
+    Product page: https://fossoncloud.com/products/onyx/

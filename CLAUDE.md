@@ -6,19 +6,19 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This is an AWS Marketplace pattern that deploys [Onyx](https://github.com/onyx-dot-app/onyx) (community edition, standard mode) with Amazon Bedrock as the default LLM and every data service on a managed AWS offering. The project consists of:
 
-1. **Custom AMI** built with Packer (Ubuntu 24.04 arm64 with Docker, the Onyx container images, and the code-interpreter executor image pre-pulled)
+1. **Custom AMI** built with Packer (Debian 13 "trixie" arm64 with Docker, the Onyx container images, and the code-interpreter executor image pre-pulled)
 2. **CDK Infrastructure** (Python) that synthesizes to CloudFormation templates
 3. **Marketplace configuration** (`marketplace_config.yaml`) for the AWS Marketplace listing
 
 The infrastructure includes: VPC, EC2 Auto Scaling Group (singleton Graviton instance), Aurora PostgreSQL, ElastiCache Redis, Amazon OpenSearch Service, S3, SES, ALB, Route53, ACM, and supporting services (IAM, Secrets Manager, CloudWatch, SSM).
 
-Pinned versions at the time of writing: Onyx `v4.9.0`, code-interpreter `0.4.8`, OpenSearch engine `OpenSearch_3.5`, default instance `m7g.xlarge`, default OpenSearch node `m6g.large.search`, `oe-patterns-cdk-common` `4.6.0` (see `cdk/setup.py`).
+Pinned versions at the time of writing: Onyx `v4.9.0`, code-interpreter `0.4.8`, OpenSearch engine `OpenSearch_3.5`, default instance `m7g.xlarge`, default OpenSearch node `m6g.large.search`, `oe-patterns-cdk-common` `4.11.0` and aws-marketplace-utilities scripts `1.15.0` (see `cdk/setup.py` and `SCRIPT_VERSION`).
 
 ## Upgrade Workflow
 
 For upgrading the upstream Onyx version, follow the process in [aws-marketplace-utilities/UPGRADE.md](https://github.com/ordinaryexperts/aws-marketplace-utilities/blob/develop/UPGRADE.md), with these Onyx-specific steps first:
 
-1. Bump `ONYX_VERSION` and `CODE_INTERPRETER_VERSION` in `packer/ubuntu_2404_appinstall.sh`. The code-interpreter tag is whatever the new Onyx tag pins in upstream `deployment/docker_compose/docker-compose.template.yml` (the `code-interpreter` service image). Both values are substituted into `/opt/onyx/docker-compose.yml` at AMI build time; `cdk/tests/unit/test_packer.py` and `test_compose.py` check the placeholders and the pins.
+1. Bump `ONYX_VERSION` and `CODE_INTERPRETER_VERSION` in `packer/debian_13_appinstall.sh`. The code-interpreter tag is whatever the new Onyx tag pins in upstream `deployment/docker_compose/docker-compose.template.yml` (the `code-interpreter` service image). Both values are substituted into `/opt/onyx/docker-compose.yml` at AMI build time; `cdk/tests/unit/test_packer.py` and `test_compose.py` check the placeholders and the pins.
 2. Diff upstream `deployment/docker_compose/docker-compose.template.yml` and `deployment/data/nginx/app.conf.template.no-letsencrypt` at the new tag against `packer/files/docker-compose.yml` and `packer/files/nginx/app.conf.template`. Port relevant changes: new environment variables, new or changed health checks, new nginx routes (for example new API prefixes), new services. The bundled Postgres, OpenSearch, Redis, MinIO/SeaweedFS, and certbot services stay removed.
 3. Re-verify every function and model named in the header of `packer/files/seed_bedrock.py` against the new tag: `backend/onyx/db/llm.py` (`upsert_llm_provider`, `update_default_provider`), `backend/onyx/server/manage/llm/models.py` (`LLMProviderUpsertRequest`, `ModelConfigurationUpsertRequest`), and `backend/onyx/db/engine/sql_engine.py` (`SqlEngine.set_app_name`, `SqlEngine.init_engine`, `get_session_with_current_tenant`). Check signatures and required fields, not just names. Update the "Verified against" line in the docstring.
 4. Check `backend/onyx/configs/app_configs.py` for renamed or removed environment variables used in `cdk/onyx/user_data.sh`. `cdk/tests/unit/test_user_data.py` (`REQUIRED_ENV`) lists every variable the pattern sets; search the new tag for each one.
@@ -38,9 +38,7 @@ All development is done inside Docker containers via docker-compose to ensure co
 
 ### cdk-common override file (development only)
 
-`docker-compose.override.yml` (gitignored) mounts the sibling checkout `../aws-marketplace-oe-patterns-cdk-common/oe_patterns_cdk_common` into the devenv container at `/cdk-common` and sets `PYTHONPATH=/cdk-common`, so uncommitted cdk-common changes (OpenSearch engine version and HTTPS arguments, the ASG IMDS hop limit) are used instead of the pip-installed release named in `cdk/setup.py`. Docker Compose picks the override up automatically for every `make` target.
-
-**Delete this file before synthesizing a template for publishing**, and bump `OE_PATTERNS_CDK_COMMON_VERSION` in `cdk/setup.py` to the cdk-common release that contains those changes, then `make rebuild`. A template synthesized with the override in place may depend on cdk-common code that is not in any release.
+Everything this pattern needs from cdk-common (OpenSearch engine/HTTPS/IAM arguments, the ASG IMDS hop limit, `root_volume_device_name`, the Redis endpoint wait) is released, and `cdk/setup.py` pins 4.11.0. To try unreleased cdk-common changes, a gitignored `docker-compose.override.yml` can mount the sibling checkout `../aws-marketplace-oe-patterns-cdk-common/oe_patterns_cdk_common` at `/cdk-common` with `PYTHONPATH=/cdk-common`. **Delete it before synthesizing a template for publishing**: a template synthesized with the override in place may depend on cdk-common code that is not in any release.
 
 ### Using AWS Profiles
 
@@ -90,11 +88,11 @@ The main CDK stack (`cdk/onyx/onyx_stack.py`) uses reusable constructs from `oe-
 1. **Vpc** - Creates VPC or uses existing one via parameters
 2. **Dns** - Route53 hosted zone integration
 3. **AssetsBucket** - S3 bucket for the Onyx file store (`FILE_STORE_BACKEND=s3`)
-4. **ElasticacheRedis** - Redis cluster
+4. **ElasticacheRedis** - Redis cluster. User data looks its endpoint up at boot (`# REDIS_ENDPOINT_WAIT`, replaced by `redis.wait_for_endpoint_user_data()`, which needs `redis.describe_policy()` on the instance role) instead of trusting `Fn::GetAtt RedisEndpoint.Address`, which can resolve empty when the launch template is created before the cluster has an endpoint
 5. **Ses** - SES domain identity with Easy DKIM and an SMTP credential
 6. **DbSecret** / **AuroraPostgresql** - database credentials and cluster (user `onyx`, database `onyx`)
 7. **Secret** x3 - `ENCRYPTION_KEY_SECRET`, `USER_AUTH_SECRET`, `DB_READONLY_PASSWORD`
-8. **Asg** - singleton Graviton instance with three extra instance-role policies (Bedrock, OpenSearch HTTP, S3 bucket) and `imds_hop_limit=2`
+8. **Asg** - singleton Graviton instance with four extra instance-role policies (Bedrock, OpenSearch HTTP, S3 bucket, Redis describe), `imds_hop_limit=2`, and a 40 GiB encrypted gp3 root volume on `/dev/xvda` (the Debian AMI root device; cdk-common defaults to Ubuntu's `/dev/sda1`, which would attach a second, unused volume)
 9. **OpenSearchService** - domain with `enforce_https=True` and an access policy naming the instance role (built after the ASG for that reason; the role policy uses `domain/*` to avoid a circular reference)
 10. **Alb** - HTTPS listener, health check `/api/health`, idle timeout raised to 300s
 
@@ -227,7 +225,7 @@ Template version is determined by:
 
 ## Testing
 
-Unit tests (`make test-unit`) run with pytest inside the devenv container and need no AWS credentials. Deployment tests use [taskcat](https://github.com/aws-ia/taskcat) (`make test-main`) with the configuration in `test/main-test/.taskcat.yml`; the dev account already has the OpenSearch service-linked role, so `OpenSearchServiceCreateServiceLinkedRole` is `"false"` in both. It does **not** have a verified `dev.patterns.ordinaryexperts.com` SES identity (SES is sandboxed there): `make deploy` passes `SesCreateDomainIdentity="true"` so the dev stack creates one and email works to verified recipients, while taskcat passes `"false"` so a taskcat stack never tries to create a second identity for the same domain.
+Unit tests (`make test-unit`) run with pytest inside the devenv container and need no AWS credentials. Deployment tests use [taskcat](https://github.com/aws-ia/taskcat) (`make test-main`) with the configuration in `test/main-test/.taskcat.yml`; the dev account already has the OpenSearch service-linked role, so `OpenSearchServiceCreateServiceLinkedRole` is `"false"` in both. Both `make deploy` and taskcat pass `SesCreateDomainIdentity="false"`: several pattern dev stacks share the `dev.patterns.ordinaryexperts.com` zone, and a stack that creates that domain identity collides with, or on destroy deletes, one another stack owns. Onyx email (verification, invites) therefore works in dev only while such an identity exists and is verified; registration with the default `RequireEmailVerification=false` does not need it.
 
 Integration tests in `test/integration/` run against an already deployed stack (`make test-integration`, `make test-integration-ui`, `make test-integration-all`). `conftest.py` logs in through the API as the account in `config.yaml` (`test_admin`, overridable with `TEST_ADMIN_EMAIL`/`TEST_ADMIN_PASSWORD`): on a fresh stack it registers that account, which makes it the Onyx admin; on later runs it logs in. The Playwright tests inject that session cookie into the browser, so they do not depend on the login form's markup. The chat test makes a real Bedrock call. `test_indexing.py` (marker `slow`) creates a web connector for one page and waits for it to be indexed and searchable. Playwright 1.40 and its Chromium are already in the devenv image; `test/integration/requirements.txt` is installed by the `Dockerfile`.
 
@@ -242,15 +240,15 @@ Defined in `cdk/setup.py` and `cdk/requirements.txt`:
 - `oe-patterns-cdk-common` (from GitHub; see version note above)
 
 ### Docker Base Image
-The devenv service builds from `ordinaryexperts/aws-marketplace-patterns-devenv:2.8.6`.
+The devenv service builds from `ordinaryexperts/aws-marketplace-patterns-devenv:2.8.7`.
 
 ## Files to Update When Releasing
 
-1. `packer/ubuntu_2404_appinstall.sh` - `ONYX_VERSION` and `CODE_INTERPRETER_VERSION`
+1. `packer/debian_13_appinstall.sh` - `ONYX_VERSION` and `CODE_INTERPRETER_VERSION`
 2. `cdk/onyx/onyx_stack.py` - `AMI_ID` constant (and `NEXT_RELEASE_PREFIX` for the versioned AMI parameter); keep the `AsgAmiIdv…` value in the `Makefile` `deploy` target in sync, because CloudFormation reuses the previous parameter value on stack updates
-3. `cdk/setup.py` - `OE_PATTERNS_CDK_COMMON_VERSION`; delete `docker-compose.override.yml`
+3. `cdk/setup.py` - `OE_PATTERNS_CDK_COMMON_VERSION`; make sure no `docker-compose.override.yml` is present
 4. `marketplace_config.yaml` - `product_id`, `product_code`, diagram URL version
-5. `diagram.png` - replace the stand-in (see CHANGELOG TODO)
+5. `diagram.png` - if the architecture changed
 6. `CHANGELOG.md` - Document changes
 7. Git tag with version number
 

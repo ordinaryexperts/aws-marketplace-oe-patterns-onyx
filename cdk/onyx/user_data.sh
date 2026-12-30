@@ -43,6 +43,8 @@ require ENCRYPTION_KEY_SECRET "$ENCRYPTION_KEY_SECRET"
 require USER_AUTH_SECRET "$USER_AUTH_SECRET"
 require DB_READONLY_PASSWORD "$DB_READONLY_PASSWORD"
 
+# REDIS_ENDPOINT_WAIT
+
 # Onyx environment. Read by docker compose (interpolation) and by every container (env_file).
 umask 077
 cat <<EOF > /opt/onyx/.env
@@ -70,8 +72,8 @@ POSTGRES_DB=onyx
 DB_READONLY_USER=db_readonly_user
 DB_READONLY_PASSWORD=$DB_READONLY_PASSWORD
 
-REDIS_HOST=${RedisCluster.RedisEndpoint.Address}
-REDIS_PORT=6379
+REDIS_HOST=$REDIS_HOST
+REDIS_PORT=$REDIS_PORT
 
 OPENSEARCH_HOST=${OpenSearchServiceDomain.DomainEndpoint}
 OPENSEARCH_REST_API_PORT=443

@@ -4,7 +4,7 @@
 
 application:
   name: "Onyx"
-  # Backend reports ONYX_VERSION from the image; must match ONYX_VERSION in packer/ubuntu_2404_appinstall.sh
+  # Backend reports ONYX_VERSION from the image; must match ONYX_VERSION in packer/debian_13_appinstall.sh
   expected_version: "v4.9.0"
   # RequireEmailVerification stack parameter default is "false"
   expected_requires_verification: false

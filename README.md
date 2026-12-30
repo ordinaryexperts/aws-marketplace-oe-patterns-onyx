@@ -4,7 +4,7 @@ _A FOSSonCloud AWS Marketplace Product_
 
 This repository contains the CDK and Packer code for the **Onyx on AWS by FOSSonCloud** pattern, a one-click AWS Marketplace deployment of [Onyx](https://github.com/onyx-dot-app/onyx), the open-source AI knowledge assistant. Onyx lets a team chat with large language models, search its own documents with citations through dozens of connectors, and build custom agents.
 
-Part of the [Ordinary Experts AWS Marketplace patterns](https://ordinaryexperts.com/products/) family.
+Part of the [FOSSonCloud](https://fossoncloud.com/) product family. Product page: <https://fossoncloud.com/products/onyx/>. Support: [support@fossoncloud.com](mailto:support@fossoncloud.com) or <https://fossoncloud.com/support/>.
 
 ## Overview
 
@@ -27,7 +27,7 @@ The CloudFormation template creates:
 
 - A VPC with public and private subnets, or uses an existing VPC passed in through parameters.
 - An Application Load Balancer with an HTTPS listener (your ACM certificate), a health check on `/api/health`, and an idle timeout of 300 seconds.
-- An Auto Scaling Group that maintains exactly one Graviton instance (default `m7g.xlarge`) from a custom Ubuntu 24.04 arm64 AMI. The AMI has Docker installed and the images for all seven containers pre-pulled: the six Onyx images (`api_server`, `background`, `web_server`, `inference_model_server`, `indexing_model_server`, `code-interpreter`) plus nginx, and the `onyxdotapp/python-executor-sci` sandbox image the code interpreter launches.
+- An Auto Scaling Group that maintains exactly one Graviton instance (default `m7g.xlarge`) from a custom Debian 13 ("trixie") arm64 AMI. The AMI has Docker installed and the images for all seven containers pre-pulled: the six Onyx images (`api_server`, `background`, `web_server`, `inference_model_server`, `indexing_model_server`, `code-interpreter`) plus nginx, and the `onyxdotapp/python-executor-sci` sandbox image the code interpreter launches.
 - An Aurora PostgreSQL cluster, an ElastiCache Redis cluster, and an Amazon OpenSearch Service domain (default `m6g.large.search`), all in private subnets and reachable only from the instance security group.
 - An S3 bucket for the Onyx file store.
 - An SES domain identity with Easy DKIM records and an SMTP credential.
@@ -114,3 +114,8 @@ Change the `AsgReprovisionString` parameter to any new value and update the stac
 ## Upgrading
 
 Upgrades to new Onyx versions follow the shared process in [aws-marketplace-utilities/UPGRADE.md](https://github.com/ordinaryexperts/aws-marketplace-utilities/blob/develop/UPGRADE.md). The Onyx-specific checklist (version pins, upstream compose and nginx diffs, the Bedrock seed script's upstream dependencies, and environment variable renames) is in this repository's [CLAUDE.md](CLAUDE.md).
+
+## Support
+
+Email support is included with the subscription: [support@fossoncloud.com](mailto:support@fossoncloud.com). A complimentary one-hour onboarding session is available on request. Bug reports and feature requests go to the [GitHub issues](https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-onyx/issues); see <https://fossoncloud.com/support/> for details.
+
