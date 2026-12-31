@@ -1,9 +1,9 @@
 # AWS Marketplace Product Configuration
 # See aws-marketplace-utilities docs/plans/2024-11-27-marketplace-catalog-api-design.md for details
 
-# Fill in after creating product in AWS Marketplace Management Portal
-product_id: ""
-product_code: ""
+# AWS Marketplace product identifiers (product created via the Catalog API 2026-12-30)
+product_id: "prod-mrkc6bklax4mm"
+product_code: "4rddz3kr9d4vnwhzsstza1jky"
 
 # IAM role in your prod account that allows AWS Marketplace to access your AMI
 # See design doc for role creation instructions
@@ -42,8 +42,8 @@ aws_calculator_url: ""
 
 product_title: "Onyx on AWS by FOSSonCloud"
 
-# Set when marketing assets exist
-logo_url: ""
+# Public HTTPS URL to the product logo image (PNG); the same FOSSonCloud logo as the other patterns
+logo_url: "https://ordinary-experts-aws-marketplace-pattern-artifacts.s3.amazonaws.com/fossoncloud-logo.png"
 
 short_description: |
   Deploy Onyx, the open-source AI knowledge assistant, on AWS. Chat with Amazon Bedrock models, search your company's documents through dozens of connectors with retrieval-augmented generation, build custom agents, and run code in a sandboxed interpreter. Managed Aurora, ElastiCache, OpenSearch Service, and S3. No API keys required.
