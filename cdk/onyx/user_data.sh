@@ -118,15 +118,15 @@ systemctl enable onyx.service
 systemctl start onyx.service
 success=$?
 
-# wait_for URL MAX_RETRIES LABEL — polls through nginx on port 80 every 10s
+# wait_for PATH MAX_RETRIES LABEL — polls the nginx loopback listener on port 80 at PATH every 10s
 wait_for() {
-    local url=$1 max=$2 label=$3 i
+    local path=$1 max=$2 label=$3 i
     for ((i=1; i<=max; i++)); do
-        if curl -fsS --max-time 10 "$url" >/dev/null 2>&1; then
-            echo "$label is ready ($url)"
+        if curl -fsS --max-time 10 "http://127.0.0.1$path" >/dev/null 2>&1; then
+            echo "$label is ready (http://127.0.0.1$path)"
             return 0
         fi
-        echo "Attempt $i/$max: $label not ready at $url; retrying in 10s..."
+        echo "Attempt $i/$max: $label not ready at http://127.0.0.1$path; retrying in 10s..."
         sleep 10
     done
     echo "ERROR: $label did not become ready after $max attempts"
@@ -150,9 +150,9 @@ wait_healthy() {
 }
 
 if [ $success -eq 0 ]; then
-    wait_for "http://127.0.0.1/nginx-health" 30 "nginx" && \
-    wait_for "http://127.0.0.1/api/health" 90 "Onyx API (migrations + startup)" && \
-    wait_for "http://127.0.0.1/" 30 "Onyx web UI" && \
+    wait_for "/nginx-health" 30 "nginx" && \
+    wait_for "/api/health" 90 "Onyx API (migrations + startup)" && \
+    wait_for "/" 30 "Onyx web UI" && \
     wait_healthy onyx-inference_model_server-1 60 && \
     wait_healthy onyx-indexing_model_server-1 30
     success=$?

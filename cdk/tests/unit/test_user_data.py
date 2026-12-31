@@ -134,7 +134,23 @@ def test_onyx_makes_no_outbound_calls_outside_aws_by_default():
 def test_user_data_curls_only_imds_and_loopback():
     s = UD.read_text()
     for url in re.findall(r"https?://[^\s\"')]+", s):
-        if url.startswith(("http://169.254.169.254/", "http://127.0.0.1/", "http://code-interpreter:")):
+        if url.startswith(("http://169.254.169.254/", "http://127.0.0.1/", "http://127.0.0.1$path", "http://code-interpreter:")):
             continue
         # The remaining URLs are configuration values, not requests made by user data.
         assert url == "https://${Hostname}", url
+
+
+def test_every_curl_and_wget_target_is_a_literal_imds_or_loopback_url():
+    # The Marketplace scan flags a curl/wget whose target it cannot confirm is local
+    # (for example `curl "$url"`), so every request must spell out its host.
+    allowed = ("http://169.254.169.254/", "http://127.0.0.1/", "http://127.0.0.1$")
+    for line in UD.read_text().splitlines():
+        stripped = line.strip()
+        if stripped.startswith(("#", "echo ")):
+            continue
+        if not re.search(r"(?<![\w-])(curl|wget)\s", line):
+            continue
+        urls = re.findall(r"https?://[^\s\"')]+", line)
+        assert urls, f"curl/wget without a literal URL: {line!r}"
+        for url in urls:
+            assert url.startswith(allowed), f"non-local curl/wget target {url!r} in {line!r}"
