@@ -102,6 +102,22 @@ MODEL_SERVER_PORT=9000
 INDEXING_MODEL_SERVER_HOST=indexing_model_server
 CODE_INTERPRETER_BASE_URL=http://code-interpreter:8000
 ENABLE_CRAFT=false
+
+# No outbound calls outside AWS unless an admin configures them (connectors, other LLM providers,
+# web search). Each setting below turns off one fetch Onyx v4.9.0 makes on its own:
+# anonymous usage telemetry to telemetry.onyx.app
+DISABLE_TELEMETRY=true
+# recommended-models.json from raw.githubusercontent.com every 30 minutes (empty = never fetch)
+AUTO_LLM_CONFIG_URL=
+# disposable-email domain list from github.io at sign-up (empty = built-in fallback list)
+DISPOSABLE_EMAIL_DOMAINS_URL=
+# LiteLLM's model price map from GitHub at import (True = the copy bundled with LiteLLM)
+LITELLM_LOCAL_MODEL_COST_MAP=True
+# Hugging Face Hub update checks: embedding models and tokenizers load from the image cache
+HF_HUB_OFFLINE=1
+TRANSFORMERS_OFFLINE=1
+# The release-notes fetch (raw.githubusercontent.com) has no setting; the compose file maps that
+# host to the container's own loopback for api_server.
 EOF
 chmod 600 /opt/onyx/.env
 umask 022

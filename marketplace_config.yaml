@@ -88,8 +88,10 @@ long_description: |
 
   EXTERNAL CONNECTIONS
 
-  - Amazon Bedrock in the stack's region is called for every chat request. Prompts and retrieved document passages are sent to the selected Bedrock model. Prompts stay within AWS; Amazon Bedrock does not store or train on them. Cross-region inference profiles (us., eu., apac.) may route a request to another region in the same geography. Nothing is sent outside AWS unless you configure another LLM provider or a connector to an external system.
-  - Connectors you configure (for example Google Drive or Slack) connect to those services with credentials you provide.
+  - At boot and in normal operation the instance connects only to AWS services. All software, including the container images and the embedding model, is in the AMI; nothing is downloaded at boot.
+  - Chat requests send prompts and retrieved passages to Amazon Bedrock. They stay within AWS; Bedrock does not store or train on them. The default global. profile may process a request in any commercial AWS region; a geographic profile (us., eu., jp., au., in., ca.) stays within that geography.
+  - Onyx's own outbound calls are turned off: anonymous usage telemetry to telemetry.onyx.app, the model list, release notes and disposable-email list from GitHub, LiteLLM's price map, and Hugging Face Hub checks.
+  - Data leaves AWS only when you configure it: connectors (for example Google Drive or Slack) connect to those services with credentials you provide, and other LLM providers, web search, MCP servers or SSO providers you add are contacted as configured. Email is delivered by SES to its recipients.
   - No telemetry or customer data is sent to FOSSonCloud.
 
   GETTING STARTED
@@ -173,7 +175,7 @@ delivery_option:
     - Route 53 hosted zone for DNS
     - ACM certificate for HTTPS
     - Access enabled for the chosen model on the Amazon Bedrock "Model access" page in the deployment region
-    - The default BedrockModelId is a US cross-region inference profile; in Europe or Asia-Pacific pass the matching eu. or apac. profile
+    - The default BedrockModelId (global.anthropic.claude-sonnet-5-5) works in every supported region; pass a us., eu., jp., au., in. or ca. profile to keep inference within one geography
 
     INSTANCE SIZING
 
@@ -183,7 +185,7 @@ delivery_option:
 
     EXTERNAL CONNECTIONS
 
-    Chat requests are sent to Amazon Bedrock in the stack's region. Connectors you configure connect to the systems you choose. No data is sent to Ordinary Experts.
+    At boot and in normal operation the instance connects only to AWS services, and nothing is downloaded at boot. Chat requests go to Amazon Bedrock (the default global. profile may process them in any commercial AWS region). Onyx's own telemetry and GitHub/Hugging Face fetches are turned off. Data leaves AWS only through connectors, LLM providers, web search, MCP servers or SSO providers you configure. No data is sent to Ordinary Experts.
 
     Deployment takes about 20 minutes (17 minutes measured in us-east-1); the OpenSearch Service domain is the long pole.
 
@@ -198,15 +200,17 @@ delivery_option:
 
     1. In the Amazon Bedrock console for your deployment region, open "Model access"
        and request access to the model you will use (the default is
-       us.anthropic.claude-sonnet-5-5, a US cross-region profile).
+       global.anthropic.claude-sonnet-5-5, a global cross-region profile
+       available in every supported region).
 
     2. Launch the CloudFormation stack with required parameters:
        - DnsHostname: Your hostname (e.g., onyx.example.com)
        - DnsRoute53HostedZoneName: Your Route 53 hosted zone (e.g., example.com)
        - AlbCertificateArn: ARN of an ACM certificate for HTTPS
        - AlbIngressCidr: IP range allowed to access (0.0.0.0/0 for public)
-       - BedrockModelId: leave the default in US regions; in Europe or
-         Asia-Pacific use the eu. or apac. profile for your region
+       - BedrockModelId: the default works in every supported region; to keep
+         inference within one geography use your region's us., eu., jp.,
+         au., in. or ca. profile
 
     3. Wait about 20 minutes for deployment to complete; the OpenSearch
        Service domain is the long pole
@@ -216,6 +220,14 @@ delivery_option:
 
     5. Confirm the LLM under Admin > Language Models (use "Test" to verify Bedrock access),
        then add connectors under Admin > Connectors
+
+    EXTERNAL CONNECTIONS
+
+    The instance connects only to AWS services at boot and in normal operation;
+    all software is in the AMI. Onyx's telemetry and its GitHub and Hugging Face
+    fetches are turned off in /opt/onyx/.env. Data leaves AWS only through the
+    connectors, LLM providers, web search, MCP servers or SSO providers you
+    configure. No data is sent to FOSSonCloud.
 
     SUPPORT
 

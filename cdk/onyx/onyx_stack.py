@@ -34,8 +34,8 @@ else:
 
 AMI_ID = "ami-0570f446fc75a7a9a"  # ordinary-experts-patterns-onyx-1.0.0-20261230-1100 (prod, Debian 13)
 NEXT_RELEASE_PREFIX = "v100"
-# US cross-region inference profile; works in US regions only (regional caveat in the parameter description).
-BEDROCK_DEFAULT_MODEL_ID = "us.anthropic.claude-sonnet-5-5"
+# Global cross-region inference profile: listed in every supported region (checked 2026-12-30).
+BEDROCK_DEFAULT_MODEL_ID = "global.anthropic.claude-sonnet-5-5"
 # Must be >= 2.9 for the k-NN and neural-search plugins Onyx uses; 3.5 is the version the
 # pattern was tested against.
 OPENSEARCH_ENGINE_VERSION = "OpenSearch_3.5"
@@ -52,7 +52,7 @@ class OnyxStack(Stack):
             self,
             "BedrockModelId",
             default=BEDROCK_DEFAULT_MODEL_ID,
-            description="Required: Amazon Bedrock model ID or inference profile ID seeded as the default chat model. The other Claude models available in the same geography are added to the provider automatically so they can be chosen in the model dropdown. The default is a US cross-region profile and only works in US regions; in Europe or Asia-Pacific use the matching eu. or apac. profile for your region. Enable access to the models in the Bedrock console for this region before first use."
+            description="Required: Amazon Bedrock model ID or inference profile ID seeded as the default chat model. The other Claude models with the same prefix are added to the provider automatically so they can be chosen in the model dropdown. The default global. profile works in every supported region and may process requests in any commercial AWS region. To keep processing in one geography, use a profile with your region's prefix (us., eu., jp., au., in. or ca.) where one exists. Enable access to the models in the Bedrock console for this region before first use."
         )
         self.require_email_verification_param = CfnParameter(
             self,

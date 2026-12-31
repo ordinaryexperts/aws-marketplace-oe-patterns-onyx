@@ -114,3 +114,27 @@ def test_redis_endpoint_wait_placeholder_precedes_the_env_file():
     assert s.count("# REDIS_ENDPOINT_WAIT\n") == 1
     assert s.index("# REDIS_ENDPOINT_WAIT") < s.index("cat <<EOF > /opt/onyx/.env")
 
+
+
+def test_onyx_makes_no_outbound_calls_outside_aws_by_default():
+    # Each line turns off a fetch Onyx v4.9.0 makes on its own (telemetry, GitHub model
+    # config, disposable-email list, LiteLLM price map, Hugging Face Hub checks).
+    lines = set(_env_block().splitlines())
+    for expected in (
+        "DISABLE_TELEMETRY=true",
+        "AUTO_LLM_CONFIG_URL=",
+        "DISPOSABLE_EMAIL_DOMAINS_URL=",
+        "LITELLM_LOCAL_MODEL_COST_MAP=True",
+        "HF_HUB_OFFLINE=1",
+        "TRANSFORMERS_OFFLINE=1",
+    ):
+        assert expected in lines, expected
+
+
+def test_user_data_curls_only_imds_and_loopback():
+    s = UD.read_text()
+    for url in re.findall(r"https?://[^\s\"')]+", s):
+        if url.startswith(("http://169.254.169.254/", "http://127.0.0.1/", "http://code-interpreter:")):
+            continue
+        # The remaining URLs are configuration values, not requests made by user data.
+        assert url == "https://${Hostname}", url

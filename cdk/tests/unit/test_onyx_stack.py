@@ -23,6 +23,11 @@ def test_application_parameters():
     t.has_parameter("RequireEmailVerification", {"Default": "false", "AllowedValues": ["true", "false"]})
 
 
+def test_default_bedrock_model_is_a_global_profile():
+    # global. profiles are listed in every supported region; us./eu./... exist only in some.
+    assert BEDROCK_DEFAULT_MODEL_ID.startswith("global.anthropic.claude-")
+
+
 def test_containers_can_reach_the_instance_role_through_imdsv2():
     md = _launch_template(synth())["Properties"]["LaunchTemplateData"]["MetadataOptions"]
     assert md["HttpTokens"] == "required"

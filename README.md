@@ -16,11 +16,10 @@ The stack deploys Onyx (community edition, standard mode) behind an HTTPS Applic
 - Uploaded files and connector documents are stored in Amazon S3.
 - Outbound email goes through Amazon SES, using a domain identity the stack creates in your hosted zone.
 
-Amazon Bedrock is pre-configured as the default LLM provider. Onyx reaches Bedrock through the EC2 instance role, so there are no API keys to create or store. Prompts stay within AWS; Amazon Bedrock does not store or train on them. Cross-region inference profiles (`us.`, `eu.`, `apac.`) may route a request to another region in the same geography. The Onyx code interpreter is included and enabled, so assistants can run Python against uploaded data.
+Amazon Bedrock is pre-configured as the default LLM provider. Onyx reaches Bedrock through the EC2 instance role, so there are no API keys to create or store. Prompts stay within AWS; Amazon Bedrock does not store or train on them. The default `global.` inference profile may process a request in any commercial AWS region; a geographic profile (`us.`, `eu.`, `jp.`, `au.`, `in.`, `ca.`) keeps processing within that geography. The Onyx code interpreter is included and enabled, so assistants can run Python against uploaded data.
 
 ## Architecture
 
-<!-- TODO: diagram.png is a stand-in (the Discourse diagram) until the Onyx architecture diagram replaces it; see CHANGELOG.md. -->
 ![diagram](diagram.png)
 
 The CloudFormation template creates:
@@ -33,6 +32,21 @@ The CloudFormation template creates:
 - An SES domain identity with Easy DKIM records and an SMTP credential.
 - Secrets Manager secrets for the database password, the SMTP credential, and Onyx's `ENCRYPTION_KEY_SECRET`, `USER_AUTH_SECRET`, and read-only database password.
 - Two CloudWatch log groups (application and system) and an instance role scoped to the stack's secrets, bucket and OpenSearch domain, plus Bedrock.
+
+## External connections
+
+At boot and in normal operation the instance connects only to AWS services: Amazon Bedrock, Aurora, ElastiCache, OpenSearch Service, S3, SES, Secrets Manager, CloudWatch, Systems Manager and CloudFormation. All software, including every container image and the embedding model, is in the AMI, and the containers are started with `pull_policy: never`, so nothing is downloaded at boot.
+
+Onyx makes several outbound calls of its own by default. The stack turns each one off in `/opt/onyx/.env`:
+
+- anonymous usage telemetry to `telemetry.onyx.app` (`DISABLE_TELEMETRY=true`);
+- the recommended-models list from GitHub every 30 minutes (`AUTO_LLM_CONFIG_URL` empty);
+- the disposable-email domain list from GitHub at sign-up (`DISPOSABLE_EMAIL_DOMAINS_URL` empty; Onyx then uses its short built-in list);
+- LiteLLM's model price map from GitHub (`LITELLM_LOCAL_MODEL_COST_MAP=True`);
+- Hugging Face Hub checks when the embedding model and tokenizers load (`HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`). Embedding models therefore come only from the AMI cache: to use a different self-hosted embedding model, remove these two lines from `.env` and restart Onyx, or pick a cloud embedding provider.
+- The release-notes fetch from GitHub has no setting in Onyx v4.9.0, so the compose file resolves `raw.githubusercontent.com` to the `api_server` container's own loopback. The in-app release-notes notifications are therefore not shown.
+
+Data leaves AWS only when you configure it: connectors (Google Drive, Slack, web pages and so on) connect to the systems you choose with the credentials you provide, and other LLM providers, web search, URL-opening tools, MCP servers or SSO providers you add are contacted as configured. Email goes from SES to its recipients. No telemetry or customer data is sent to FOSSonCloud or Ordinary Experts.
 
 The instance holds no durable state. Postgres, Redis, OpenSearch, and the file store are all external, and the embedding model cache is baked into the AMI, so there is no data volume. Replacing the instance (on a stack update or by hand) is safe and is the standard way to recover from a bad instance.
 
@@ -47,11 +61,11 @@ The instance holds no durable state. Postgres, Redis, OpenSearch, and the file s
 
 ### BedrockModelId and Bedrock model access
 
-The `BedrockModelId` parameter is the Bedrock model ID or inference profile ID that the stack seeds as Onyx's default chat model. The default is `us.anthropic.claude-sonnet-5-5`, a US cross-region inference profile. Prompts stay within AWS; Amazon Bedrock does not store or train on them. Cross-region inference profiles (`us.`, `eu.`, `apac.`) may route a request to another region in the same geography.
+The `BedrockModelId` parameter is the Bedrock model ID or inference profile ID that the stack seeds as Onyx's default chat model. The default is `global.anthropic.claude-sonnet-5-5`, a global cross-region inference profile that is available in every supported region. Prompts stay within AWS; Amazon Bedrock does not store or train on them. The default `global.` inference profile may process a request in any commercial AWS region; a geographic profile (`us.`, `eu.`, `jp.`, `au.`, `in.`, `ca.`) keeps processing within that geography.
 
 Before first use, enable access to the model in the Amazon Bedrock console **in the region where you deploy the stack**: open Bedrock, choose **Model access** in the left navigation, and request access to the chosen model. Until access is granted, chat requests fail with an access-denied error from Bedrock.
 
-Regional rule: the default `us.` profile only works in US regions. If you deploy in Europe or Asia-Pacific, pass the matching `eu.` or `apac.` inference profile for your region in `BedrockModelId` (for example `eu.anthropic.claude-sonnet-5-5` in `eu-west-1`). If you pass a wrong value, the stack still deploys; the mistake shows up as a failed **Test** on the provider under **Admin > Language Models** in the Onyx UI, where the model name can be corrected without redeploying.
+Data residency: to keep inference within one geography, pass the profile with your region's prefix in `BedrockModelId`, where one exists: `us.` (US regions and ca-central-1), `eu.` (EU regions), `jp.` (ap-northeast-1, ap-northeast-3), `au.` (ap-southeast-2), `in.` (ap-south-1) or `ca.` (ca-central-1). For example `eu.anthropic.claude-sonnet-5-5` in `eu-west-1`. ap-northeast-2, ap-southeast-1 and sa-east-1 offer only `global.` Claude profiles. The seed adds every current Claude model with the same prefix to the model dropdown. If you pass a wrong value, the stack still deploys; the mistake shows up as a failed **Test** on the provider under **Admin > Language Models** in the Onyx UI, where the model name can be corrected without redeploying.
 
 The seed only runs when no LLM provider exists yet, so changes you make in the admin UI survive instance replacement.
 
@@ -69,7 +83,7 @@ Open the URL in the `DnsSiteUrlOutput` stack output and register. The first user
 
 Everything else is in the admin panel, reached from the user menu:
 
-- **Admin > Language Models** lists the Amazon Bedrock provider the stack seeded, with every current Claude model available in your region's geography (Sonnet, Opus, Haiku) so you can switch models from the chat dropdown; `BedrockModelId` is the default. Use **Test** to confirm Bedrock access, add models, or change the default.
+- **Admin > Language Models** lists the Amazon Bedrock provider the stack seeded, with every current Claude model (Sonnet, Opus, Haiku) that shares `BedrockModelId`'s prefix (`global.`, `us.`, `eu.`, ...) so you can switch models from the chat dropdown; `BedrockModelId` is the default. Use **Test** to confirm Bedrock access, add models, or change the default.
 - **Admin > Connectors** is where you add sources to index (Google Drive, Confluence, Slack, GitHub, Jira, Notion, SharePoint, web pages, file uploads, and others). Indexing runs in the `background` container and the results land in OpenSearch.
 - **Admin > Assistants** is where agents with their own instructions, knowledge, and tools are created and shared.
 

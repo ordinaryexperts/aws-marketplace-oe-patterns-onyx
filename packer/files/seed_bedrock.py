@@ -16,8 +16,8 @@ No credentials are stored; LiteLLM's Bedrock client uses the boto3 default chain
 resolves to the EC2 instance role through IMDSv2 (launch template hop limit 2).
 
 Discovery: bedrock:ListInferenceProfiles (SYSTEM_DEFINED) filtered to Anthropic Claude 4+/5+
-profiles that share the default model's geography prefix (us., eu., apac.) and are not in
-EXCLUDED_MODEL_PATTERNS. Discovery failure falls back to the single default model.
+profiles that share the default model's geography prefix (global., us., eu., jp., au., in., ca.,
+apac., ...) and are not in EXCLUDED_MODEL_PATTERNS. Discovery failure falls back to the single default model.
 
 UPSTREAM DEPENDENCIES — re-verify these against the pinned Onyx tag on every upgrade
 (see CLAUDE.md "Upgrade Workflow"):
@@ -60,10 +60,16 @@ INCLUDE_MODEL_PATTERN = re.compile(r"anthropic\.claude-(sonnet|opus|haiku)-[45]"
 EXCLUDED_MODEL_PATTERNS: list[str] = []
 
 
+# A system-defined inference profile ID is "<geography>.<provider>.<model>"; a foundation model ID
+# is "<provider>.<model>". Geographies seen so far: us, eu, apac, jp, au, in, ca, us-gov, global.
+_PROFILE_ID = re.compile(r"^([a-z]+(?:-[a-z]+)*)\.anthropic\.")
+
+
 def geography_prefix(model_id: str) -> str | None:
-    """'us.anthropic.claude-...' -> 'us.'; a plain model ID (no cross-region prefix) -> None."""
-    head = model_id.split(".", 1)[0]
-    return f"{head}." if head in ("us", "eu", "apac", "global") else None
+    """'us.anthropic.claude-...' -> 'us.'; 'global.anthropic...' -> 'global.';
+    a plain model ID (no cross-region prefix) -> None."""
+    m = _PROFILE_ID.match(model_id)
+    return f"{m.group(1)}." if m else None
 
 
 def discover_models(region: str, default_model: str) -> list[dict]:

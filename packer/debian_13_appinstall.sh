@@ -171,11 +171,21 @@ if grep -qE "(ONYX_VERSION|CODE_INTERPRETER_VERSION)_PLACEHOLDER" /opt/onyx/dock
 fi
 systemctl daemon-reload
 
-# Pre-pull all images so first boot never waits on Docker Hub. The model-server
-# image already contains the embedding model, so this is also the model download.
+# Pre-pull all images: every compose service has pull_policy: never, so boot uses only what is
+# baked here (`docker compose pull` skips never-pull services, and `docker compose config` needs
+# the .env that user data writes, so read the image refs from the file and pull each one).
+# The model-server image already contains the embedding model, so this is also the model download.
 cd /opt/onyx
-AWS_REGION=us-east-1 ASG_APP_LOG_GROUP=packer INSTANCE_ID=packer \
-  docker compose -f /opt/onyx/docker-compose.yml pull
+COMPOSE_IMAGES=$(awk '$1 == "image:" {print $2}' /opt/onyx/docker-compose.yml | sort -u)
+if [ "$(wc -w <<<"$COMPOSE_IMAGES")" -ne 5 ]; then
+    echo "ERROR: expected 5 distinct images in docker-compose.yml, found: $COMPOSE_IMAGES"; exit 1
+fi
+for image in $COMPOSE_IMAGES; do
+    docker pull "$image"
+done
+for image in $COMPOSE_IMAGES; do
+    docker image inspect "$image" >/dev/null || { echo "ERROR: $image missing after pre-pull"; exit 1; }
+done
 
 # Pre-pull the code-interpreter executor image: the API container pulls it on
 # first start and only reports healthy once it is present. Run it once here.

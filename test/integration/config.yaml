@@ -9,7 +9,7 @@ application:
   # RequireEmailVerification stack parameter default is "false"
   expected_requires_verification: false
   # Must match BEDROCK_DEFAULT_MODEL_ID in cdk/onyx/onyx_stack.py (the seeded default model)
-  expected_default_model: "us.anthropic.claude-sonnet-5-5"
+  expected_default_model: "global.anthropic.claude-sonnet-5-5"
   expected_provider_name: "Amazon Bedrock"
 
 aws:

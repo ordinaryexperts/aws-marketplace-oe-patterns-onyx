@@ -10,6 +10,9 @@
 # packer/debian_13_appinstall.sh. Runtime settings come from /opt/onyx/.env,
 # written by cdk/onyx/user_data.sh at first boot (the instance is replaced, not reconfigured).
 #
+# Every image is pre-pulled into the AMI and every service has `pull_policy: never`, so the
+# stack never contacts a registry at boot.
+#
 # Every service reads the whole .env (including DB and SMTP credentials) for simplicity, so
 # those values are visible to `docker inspect` on the single-tenant instance.
 name: onyx
@@ -28,6 +31,7 @@ x-logging: &awslogs
 services:
   api_server:
     image: onyxdotapp/onyx-backend:ONYX_VERSION_PLACEHOLDER
+    pull_policy: never
     command: >
       /bin/sh -c "alembic upgrade head &&
       echo \"Starting Onyx Api Server\" &&
@@ -37,6 +41,11 @@ services:
     depends_on:
       - inference_model_server
     restart: unless-stopped
+    # Onyx v4.9.0 fetches release notes from raw.githubusercontent.com when the web UI polls
+    # notifications, and has no setting to turn that off. Resolving the host to the container's
+    # own loopback keeps the fetch local (it fails at once and is retried hourly).
+    extra_hosts:
+      - "raw.githubusercontent.com:127.0.0.1"
     volumes:
       - api_server_logs:/var/log/onyx
       - /opt/onyx/seed_bedrock.py:/opt/onyx/seed_bedrock.py:ro
@@ -60,6 +69,7 @@ services:
 
   background:
     image: onyxdotapp/onyx-backend:ONYX_VERSION_PLACEHOLDER
+    pull_policy: never
     command: /app/scripts/supervisord_entrypoint.sh
     env_file:
       - /opt/onyx/.env
@@ -81,6 +91,7 @@ services:
 
   web_server:
     image: onyxdotapp/onyx-web-server:ONYX_VERSION_PLACEHOLDER
+    pull_policy: never
     env_file:
       - /opt/onyx/.env
     environment:
@@ -105,6 +116,7 @@ services:
 
   inference_model_server:
     image: onyxdotapp/onyx-model-server:ONYX_VERSION_PLACEHOLDER
+    pull_policy: never
     env_file:
       - /opt/onyx/.env
     restart: unless-stopped
@@ -131,6 +143,7 @@ services:
 
   indexing_model_server:
     image: onyxdotapp/onyx-model-server:ONYX_VERSION_PLACEHOLDER
+    pull_policy: never
     env_file:
       - /opt/onyx/.env
     environment:
@@ -159,6 +172,7 @@ services:
 
   nginx:
     image: nginx:1.25.5-alpine
+    pull_policy: never
     env_file:
       - /opt/onyx/.env
     depends_on:
@@ -188,6 +202,7 @@ services:
 
   code-interpreter:
     image: onyxdotapp/code-interpreter:CODE_INTERPRETER_VERSION_PLACEHOLDER
+    pull_policy: never
     command: ["bash", "./entrypoint.sh", "code-interpreter-api"]
     env_file:
       - /opt/onyx/.env

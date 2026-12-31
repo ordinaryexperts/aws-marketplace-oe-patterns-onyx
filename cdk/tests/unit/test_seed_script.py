@@ -196,3 +196,45 @@ def test_plain_model_id_without_geography_prefix_keeps_all_regional_profiles(see
     names = _model_names(next(c[1] for c in calls if c[0] == "upsert"))
     assert names[0] == "anthropic.claude-sonnet-5-5"
     assert "eu.anthropic.claude-sonnet-5-5" in names and "us.anthropic.claude-opus-5-5" in names
+
+
+@pytest.mark.parametrize("model_id,prefix", [
+    ("global.anthropic.claude-sonnet-5-5", "global."),
+    ("us.anthropic.claude-sonnet-5-5", "us."),
+    ("eu.anthropic.claude-sonnet-5-5", "eu."),
+    ("jp.anthropic.claude-sonnet-5-5", "jp."),
+    ("au.anthropic.claude-sonnet-5-5", "au."),
+    ("in.anthropic.claude-sonnet-5-5", "in."),
+    ("ca.anthropic.claude-sonnet-5-5", "ca."),
+    ("apac.anthropic.claude-sonnet-4-5-20250929-v1:0", "apac."),
+    ("us-gov.anthropic.claude-sonnet-4-5-20250929-v1:0", "us-gov."),
+    ("anthropic.claude-sonnet-5-5", None),
+    ("anthropic.claude-haiku-4-5-20251001-v1:0", None),
+])
+def test_geography_prefix_recognises_every_profile_prefix(seed_module, model_id, prefix):
+    module, _calls = seed_module(providers=[])
+    assert module.geography_prefix(model_id) == prefix
+
+
+MIXED_PROFILES = US_PROFILES + [
+    {"inferenceProfileId": "global.anthropic.claude-opus-5-5", "inferenceProfileName": "Global Claude Opus 5.5", "status": "ACTIVE"},
+    {"inferenceProfileId": "jp.anthropic.claude-sonnet-5-5", "inferenceProfileName": "JP Claude Sonnet 5.5", "status": "ACTIVE"},
+    {"inferenceProfileId": "jp.anthropic.claude-haiku-4-5-20251001-v1:0", "inferenceProfileName": "JP Claude Haiku 4.5", "status": "ACTIVE"},
+]
+
+
+def test_global_default_seeds_only_global_profiles(seed_module, monkeypatch):
+    monkeypatch.setenv("ONYX_SEED_BEDROCK_MODEL_ID", "global.anthropic.claude-sonnet-5-5")
+    module, calls = seed_module(providers=[], profiles=MIXED_PROFILES)
+    assert module.main() == 0
+    names = _model_names(next(c[1] for c in calls if c[0] == "upsert"))
+    assert names == ["global.anthropic.claude-sonnet-5-5", "global.anthropic.claude-opus-5-5"]
+
+
+def test_regional_prefix_outside_us_eu_seeds_only_that_geography(seed_module, monkeypatch):
+    monkeypatch.setenv("AWS_REGION_NAME", "ap-northeast-1")
+    monkeypatch.setenv("ONYX_SEED_BEDROCK_MODEL_ID", "jp.anthropic.claude-sonnet-5-5")
+    module, calls = seed_module(providers=[], profiles=MIXED_PROFILES)
+    assert module.main() == 0
+    names = _model_names(next(c[1] for c in calls if c[0] == "upsert"))
+    assert names == ["jp.anthropic.claude-sonnet-5-5", "jp.anthropic.claude-haiku-4-5-20251001-v1:0"]

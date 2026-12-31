@@ -103,3 +103,21 @@ def test_qemu_is_purged_but_root_growth_tooling_stays():
     for keep in ("cloud-init", "cloud-guest-utils"):
         assert keep not in purged, keep
     assert s.index(m.group(0)) < s.index("# post install steps")
+
+
+def test_packer_pulls_every_compose_image_explicitly():
+    # Every compose service is pull_policy: never, which `docker compose pull` skips, so the
+    # build pulls each image named in the compose file and checks it is present.
+    s = SCRIPT.read_text()
+    assert "awk '$1 == \"image:\" {print $2}' /opt/onyx/docker-compose.yml" in s
+    assert 'docker pull "$image"' in s
+    assert 'docker image inspect "$image"' in s
+    assert "docker-compose.yml pull" not in s
+
+
+def test_packer_image_count_matches_compose_file():
+    # The build fails unless it finds exactly this many distinct images; keep the two in step.
+    import yaml
+    doc = yaml.safe_load((ROOT / "packer" / "files" / "docker-compose.yml").read_text())
+    images = {svc["image"] for svc in doc["services"].values()}
+    assert re.search(rf'-ne {len(images)} \]', SCRIPT.read_text())

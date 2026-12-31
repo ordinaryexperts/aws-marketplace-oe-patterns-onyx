@@ -93,3 +93,14 @@ def test_nginx_template_variables_match_envsubst_allowlist():
     assert in_template == allowed, (in_template ^ allowed)
     for name in allowed:
         assert f'export {name}="${{{name}:-' in NGINX_RUN.read_text(), f"{name} has no default in run-nginx.sh"
+
+
+def test_no_service_pulls_images_at_boot():
+    # Images are baked into the AMI; a pull at boot would contact a registry outside AWS.
+    for name, svc in _doc()["services"].items():
+        assert svc.get("pull_policy") == "never", name
+
+
+def test_release_notes_host_resolves_to_loopback_in_api_server():
+    # Onyx v4.9.0 has no setting for the release-notes fetch from raw.githubusercontent.com.
+    assert _doc()["services"]["api_server"]["extra_hosts"] == ["raw.githubusercontent.com:127.0.0.1"]
