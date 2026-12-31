@@ -148,6 +148,8 @@ TLS terminates at the ALB and nginx listens on plain port 80, so `$scheme` insid
 
 AWS Marketplace rejected the first 1.0.0 submission (SCAN_ERROR: user data "connecting to external endpoints, downloading external code ... and/or exporting data"). Onyx v4.9.0 phones out on its own by default, so the `.env` that user data writes turns every such fetch off (`DISABLE_TELEMETRY`, empty `AUTO_LLM_CONFIG_URL` and `DISPOSABLE_EMAIL_DOMAINS_URL`, `LITELLM_LOCAL_MODEL_COST_MAP=True`, `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`), every compose service has `pull_policy: never` (the packer script pulls each image explicitly, since `docker compose pull` skips never-pull services), and `api_server` resolves `raw.githubusercontent.com` to loopback because the release-notes fetch has no setting. `test_user_data.py` and `test_compose.py` enforce this. On every Onyx upgrade, search the new tag for new outbound defaults (`httpx.`/`requests.` calls in `backend/onyx` outside connectors and tools, new `*_URL` defaults in `app_configs.py`) and re-verify on a dev stack (Route 53 Resolver query logging on the stack VPC shows every hostname the instance resolves). User data itself may only call IMDS, AWS APIs and loopback.
 
+The scan also needs a disclosure on the version itself. `marketplace.py` sends the top-level `usage_instructions` in `marketplace_config.yaml` as each version's UsageInstructions (not `delivery_option.usage_instructions`, which is reference only). Four submissions failed while that key held only a GitHub link; it now carries an EXTERNAL CONNECTIONS paragraph like Bluesky PDS's, and `test_marketplace_config.py` keeps it there.
+
 ## Debugging and Troubleshooting
 
 ### Finding CloudWatch Log Groups for a Deployment

@@ -24,7 +24,35 @@ ami_parameter_pattern: "AsgAmiIdv{version}"
 
 # AMI delivery option settings
 recommended_instance_type: "m7g.xlarge"
-usage_instructions: "See the GitHub repository for documentation: https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-onyx"
+# Sent as the version's UsageInstructions (marketplace.py reads this top-level key, not
+# delivery_option.usage_instructions). Keep the EXTERNAL CONNECTIONS disclosure here: the
+# Marketplace user-data scan requires it.
+usage_instructions: >-
+  Before launching, open "Model access" in the Amazon Bedrock console for your
+  deployment region and enable the model you will use (the default
+  BedrockModelId, global.anthropic.claude-sonnet-5-5, works in every supported
+  region). Launch the stack with a Route 53 hosted zone, a hostname and an ACM
+  certificate. When the stack completes (about 20 minutes), open the URL in the
+  stack outputs and register the first user, who becomes the admin; then check
+  the LLM under Admin > Language Models and add connectors under Admin >
+  Connectors.
+  EXTERNAL CONNECTIONS: At boot and in normal operation the instance connects
+  only to AWS services: Amazon Bedrock for chat (the default global. inference
+  profile may process requests in any commercial AWS region; pass a us., eu.,
+  jp., au., in. or ca. profile to stay in one geography), Aurora PostgreSQL,
+  ElastiCache, OpenSearch Service, S3, Amazon SES for email, Secrets Manager,
+  CloudWatch, Systems Manager and CloudFormation. Users reach Onyx through the
+  stack's own hostname (DnsHostname) on the Application Load Balancer. The
+  instance downloads no code at boot: all software, including every container
+  image and the embedding model, is in the AMI, and the containers run with
+  pull_policy never. Onyx's own telemetry and its GitHub and Hugging Face
+  fetches are turned off. Data leaves AWS only through what an administrator
+  configures in Onyx: connectors (such as Google Drive, Confluence, Slack or web
+  pages) connect to the systems chosen with the credentials provided, and other
+  LLM providers, web search, URL-opening tools, MCP servers or SSO providers are
+  contacted as configured. No customer data or telemetry is sent to Ordinary
+  Experts or FOSSonCloud.
+  Full documentation: https://github.com/ordinaryexperts/aws-marketplace-oe-patterns-onyx
 security_groups:
   - IpProtocol: "tcp"
     FromPort: 443
