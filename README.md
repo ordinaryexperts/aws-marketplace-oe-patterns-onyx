@@ -101,6 +101,7 @@ Aurora and ElastiCache instance classes are also parameters; the defaults are su
 - The code interpreter container mounts the host Docker socket to launch sandboxed executors, as upstream ships it. Access to the Docker socket is equivalent to root on the instance. This is acceptable because the instance is single-tenant and holds no state, but treat anyone who can run code through Onyx as having root on the instance.
 - All generated credentials (database, SMTP, Onyx application secrets) live in Secrets Manager and are read by the instance at boot. Nothing is written into the template or stack parameters.
 - Access to S3 and OpenSearch uses the instance role only. There are no static access keys for either, and the OpenSearch domain's access policy grants only that role.
+- Onyx's "LLM Environment Variable Injection" (Admin > Security > Network Safety) is turned off at first boot. With it on, an LLM provider's custom settings that have no LiteLLM argument are copied into the process environment during calls; the seeded Bedrock provider has none, and on Onyx v4.9.0 the setting also breaks search with Claude Sonnet 5.5. An admin who adds a provider that needs it can turn it back on; the stack never changes a value an admin has set.
 - No SSH key pair is required (`AsgKeyName` is optional and empty by default). Shell access is through AWS Systems Manager Session Manager.
 
 ## Operations

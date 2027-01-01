@@ -154,3 +154,84 @@ def test_every_curl_and_wget_target_is_a_literal_imds_or_loopback_url():
         assert urls, f"curl/wget without a literal URL: {line!r}"
         for url in urls:
             assert url.startswith(allowed), f"non-local curl/wget target {url!r} in {line!r}"
+
+
+# --- LLM Environment Variable Injection. Onyx v4.9.0 streams every LitellmLLM.invoke call
+# while injection is on, which takes Bedrock's rejection of thinking={"type": "disabled"} on
+# Claude Sonnet 5.5 past Onyx's retry ladder and fails POST /api/search with HTTP 400.
+
+ENV_INJECTION_EXEC = "exec -T api_server python - <<'PY'"
+
+
+def _env_injection_script():
+    s = UD.read_text()
+    start = s.index(ENV_INJECTION_EXEC) + len(ENV_INJECTION_EXEC) + 1
+    return s[start:s.index("\nPY\n", start)]
+
+
+def test_env_injection_step_runs_after_the_seed_and_before_signaling():
+    s = UD.read_text()
+    step = s.index(ENV_INJECTION_EXEC)
+    assert s.index("exec -T api_server python /opt/onyx/seed_bedrock.py") < step
+    assert step < s.index("cfn-signal --exit-code $success")
+    # Only once the stack is healthy, and non-fatal like the seed.
+    assert s.rindex("if [ $success -eq 0 ]; then", 0, step) > s.index("seed_bedrock.py")
+    assert "WARNING: could not turn off LLM Environment Variable Injection" in s[step:]
+
+
+def test_env_injection_script_compiles_and_has_no_cloudformation_references():
+    script = _env_injection_script()
+    compile(script, "llm_env_injection", "exec")
+    assert "${" not in script
+
+
+def _run_env_injection_script(monkeypatch, stored):
+    """Run the embedded script against stand-in onyx modules; return apply_patch calls."""
+    import sys
+    import types
+    from contextlib import contextmanager
+
+    calls = []
+
+    class Overrides:
+        def __init__(self, **kw):
+            self.llm_custom_config_env_injection = kw.get("llm_custom_config_env_injection")
+
+    @contextmanager
+    def session():
+        yield object()
+
+    modules = {
+        "onyx": {},
+        "onyx.db": {},
+        "onyx.db.engine": {},
+        "onyx.db.engine.sql_engine": {
+            "SqlEngine": types.SimpleNamespace(set_app_name=lambda n: None, init_engine=lambda **kw: None),
+            "get_session_with_current_tenant": session,
+        },
+        "onyx.db.security_settings": {"load_overrides": lambda db: Overrides(llm_custom_config_env_injection=stored)},
+        "onyx.server": {},
+        "onyx.server.security": {},
+        "onyx.server.security.models": {"SecuritySettingsOverrides": Overrides},
+        "onyx.server.security.store": {"apply_patch": lambda patch, keys: calls.append((patch, keys))},
+    }
+    for name, attrs in modules.items():
+        m = types.ModuleType(name)
+        m.__dict__.update(attrs)
+        monkeypatch.setitem(sys.modules, name, m)
+    exec(compile(_env_injection_script(), "llm_env_injection", "exec"), {"__name__": "__main__"})
+    return calls
+
+
+def test_env_injection_is_turned_off_when_no_admin_has_set_it(monkeypatch):
+    calls = _run_env_injection_script(monkeypatch, stored=None)
+    assert len(calls) == 1
+    patch, keys = calls[0]
+    assert patch.llm_custom_config_env_injection is False
+    assert keys == {"llm_custom_config_env_injection"}
+
+
+def test_env_injection_choice_made_by_an_admin_is_left_alone(monkeypatch):
+    # user data runs on every instance replacement; an admin's explicit choice must survive it.
+    assert _run_env_injection_script(monkeypatch, stored=True) == []
+    assert _run_env_injection_script(monkeypatch, stored=False) == []

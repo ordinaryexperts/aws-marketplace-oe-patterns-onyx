@@ -168,5 +168,37 @@ if [ $success -eq 0 ]; then
     fi
 fi
 
+# Turn off Onyx's "LLM Environment Variable Injection" (Admin > Security > Network Safety)
+# unless an admin has already set it either way. The seeded Bedrock provider's only
+# custom_config key (AWS_REGION_NAME) maps to a LiteLLM argument, so injection does nothing
+# for it. But in Onyx v4.9.0 it makes every non-streaming LLM call (LitellmLLM.invoke) stream
+# instead, and a provider error raised while reading a stream bypasses Onyx's retry ladder for
+# rejected reasoning parameters. Bedrock rejects the thinking={"type": "disabled"} that v4.9.0
+# sends to Claude Sonnet 5.5 for reasoning-off calls, so without this POST /api/search (query
+# expansion) fails with HTTP 400 on the default model. With it, Onyx retries without the
+# parameter and search works. Non-fatal, like the seed.
+if [ $success -eq 0 ]; then
+    if ! docker compose -f /opt/onyx/docker-compose.yml exec -T api_server python - <<'PY'
+from onyx.db.engine.sql_engine import SqlEngine, get_session_with_current_tenant
+from onyx.db.security_settings import load_overrides
+from onyx.server.security.models import SecuritySettingsOverrides
+from onyx.server.security.store import apply_patch
+
+SqlEngine.set_app_name("oe_llm_env_injection")
+SqlEngine.init_engine(pool_size=2, max_overflow=0)
+with get_session_with_current_tenant() as db_session:
+    current = load_overrides(db_session).llm_custom_config_env_injection
+if current is None:
+    apply_patch(SecuritySettingsOverrides(llm_custom_config_env_injection=False),
+                {"llm_custom_config_env_injection"})
+    print("llm_env_injection: turned off LLM Environment Variable Injection")
+else:
+    print(f"llm_env_injection: left as an admin set it ({current})")
+PY
+    then
+        echo "WARNING: could not turn off LLM Environment Variable Injection; search with Claude Sonnet 5.5 may fail until an admin turns it off under Admin > Security"
+    fi
+fi
+
 echo "Signaling CloudFormation (success=$success)"
 cfn-signal --exit-code $success --stack ${AWS::StackName} --resource Asg --region ${AWS::Region}

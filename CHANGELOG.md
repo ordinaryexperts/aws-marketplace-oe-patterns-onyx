@@ -1,3 +1,7 @@
+# Unreleased
+
+* Fix `POST /api/search` failing with HTTP 400 on the default model, Claude Sonnet 5.5 (`To turn thinking off on this model, send "thinking": {"type": "between_tools"}`). Onyx v4.9.0 sends `thinking: {"type": "disabled"}` for its reasoning-off helper calls (search query expansion, filters, document selection), which Sonnet 5.5 rejects. Onyx retries without the parameter, but only when the call is not streamed, and with "LLM Environment Variable Injection" on (the self-hosted default) every such call is streamed. User data now turns that setting off on first boot (Admin > Security > Network Safety), unless an admin has already set it either way. The seeded Bedrock provider does not use it: its only custom setting, the region, is passed to LiteLLM as an argument. No AMI change.
+
 # 1.0.0
 
 * Initial release: Onyx v4.9.0 (community edition) with Aurora PostgreSQL 15, ElastiCache Redis 7, S3 file store, Amazon OpenSearch Service (IAM auth), SES email, Amazon Bedrock pre-wired as the default LLM, and the Onyx code interpreter. Graviton (arm64) AMI on Debian 13 (trixie); the SSH user, if you set a key pair, is `admin`.
