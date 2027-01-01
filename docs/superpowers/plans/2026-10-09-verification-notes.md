@@ -89,6 +89,7 @@ Upstream v4.9.0..v4.9.9: 57 release-branch commits, no Alembic migrations, same 
 | Item | Result |
 |---|---|
 | `make test-unit` | 85 passed |
+| Prod AMI (account oe-patterns-prod) | `ami-0ad1dbdd11b5b2090` (`…-1.0.0-20270101-1025`): same code as the dev AMI; scan 0 BLOCK / 0 REVIEW / 53 WARN. Pinned as `AMI_ID` on `release/1.0.0`; supersedes `ami-027fcec7861a84417` (Onyx v4.9.0). |
 | Dev AMI | `ami-0e996ce7e395f779f` (`…-1.0.0-20270101-0940`); scan 0 BLOCK / 0 REVIEW / 53 WARN |
 | Deploy `oe-patterns-onyx-dylan499` | `CREATE_COMPLETE` in 20.5 min; containers `onyx-backend/web-server/model-server:v4.9.9`, `nginx:1.30.7-alpine`, `code-interpreter:0.4.8`; `ONYX_AIRGAPPED=true` in `api_server` and `background` |
 | Integration tests | 22/22 (health, API, five Playwright workflows incl. Bedrock chat, indexing + search) |
