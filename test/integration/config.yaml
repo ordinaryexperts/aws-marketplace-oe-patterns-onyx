@@ -5,7 +5,7 @@
 application:
   name: "Onyx"
   # Backend reports ONYX_VERSION from the image; must match ONYX_VERSION in packer/debian_13_appinstall.sh
-  expected_version: "v4.9.0"
+  expected_version: "v4.9.9"
   # RequireEmailVerification stack parameter default is "false"
   expected_requires_verification: false
   # Must match BEDROCK_DEFAULT_MODEL_ID in cdk/onyx/onyx_stack.py (the seeded default model)

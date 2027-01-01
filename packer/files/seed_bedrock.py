@@ -29,7 +29,7 @@ UPSTREAM DEPENDENCIES — re-verify these against the pinned Onyx tag on every u
   onyx.db.llm.update_default_provider(provider_id, model_name, db_session)
   onyx.server.manage.llm.models.LLMProviderUpsertRequest
   onyx.server.manage.llm.models.ModelConfigurationUpsertRequest(name, is_visible, display_name)
-Verified against Onyx v4.9.0.
+Verified against Onyx v4.9.9.
 """
 import os
 import re
@@ -53,9 +53,9 @@ INCLUDE_MODEL_PATTERN = re.compile(r"anthropic\.claude-(sonnet|opus|haiku)-[45]"
 # Regexes for models to keep out of the seeded list (an admin can still add them by hand).
 # Empty after the v4.9.0 validation probe: all 14 US Claude 4/5 profiles executed tool calls
 # through Onyx (test/integration/probe_models.py; results in
-# docs/superpowers/plans/2026-10-09-verification-notes.md). Bedrock rejects the very first
-# request to a 5.x model when Onyx sends thinking:disabled; Onyx logs a warning and retries
-# without the reasoning options, so this is cosmetic. Extend via ONYX_SEED_BEDROCK_EXCLUDE
+# docs/superpowers/plans/2026-10-09-verification-notes.md). Since v4.9.2 Onyx sends Claude
+# Sonnet 5.5 the thinking-off spelling it accepts (between_tools) and Opus 5.5 adaptive
+# thinking, so reasoning-off calls are no longer rejected. Extend via ONYX_SEED_BEDROCK_EXCLUDE
 # (regex) at seed time if a future Onyx/LiteLLM pairing breaks a model.
 EXCLUDED_MODEL_PATTERNS: list[str] = []
 

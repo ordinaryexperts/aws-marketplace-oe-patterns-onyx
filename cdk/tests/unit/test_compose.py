@@ -102,5 +102,5 @@ def test_no_service_pulls_images_at_boot():
 
 
 def test_release_notes_host_resolves_to_loopback_in_api_server():
-    # Onyx v4.9.0 has no setting for the release-notes fetch from raw.githubusercontent.com.
+    # Onyx v4.9.9 has no setting for the release-notes fetch from raw.githubusercontent.com.
     assert _doc()["services"]["api_server"]["extra_hosts"] == ["raw.githubusercontent.com:127.0.0.1"]

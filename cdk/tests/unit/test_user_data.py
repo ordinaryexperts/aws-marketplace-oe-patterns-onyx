@@ -19,6 +19,8 @@ REQUIRED_ENV = [
     "SMTP_SERVER", "SMTP_PORT", "SMTP_USER", "SMTP_PASS", "SMTP_STARTTLS", "EMAIL_FROM",
     "MODEL_SERVER_HOST", "MODEL_SERVER_PORT", "INDEXING_MODEL_SERVER_HOST",
     "CODE_INTERPRETER_BASE_URL", "ENABLE_CRAFT",
+    "DISABLE_TELEMETRY", "AUTO_LLM_CONFIG_URL", "DISPOSABLE_EMAIL_DOMAINS_URL",
+    "LITELLM_LOCAL_MODEL_COST_MAP", "HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE", "ONYX_AIRGAPPED",
 ]
 
 
@@ -117,8 +119,10 @@ def test_redis_endpoint_wait_placeholder_precedes_the_env_file():
 
 
 def test_onyx_makes_no_outbound_calls_outside_aws_by_default():
-    # Each line turns off a fetch Onyx v4.9.0 makes on its own (telemetry, GitHub model
-    # config, disposable-email list, LiteLLM price map, Hugging Face Hub checks).
+    # Each line turns off a fetch Onyx v4.9.9 makes on its own (telemetry, GitHub model
+    # config, disposable-email list, LiteLLM price map, Hugging Face Hub checks). Onyx reads
+    # ONYX_AIRGAPPED as `.lower() == "true"`; it stops the recommended-models sync and the
+    # remote model catalog lookup on raw.githubusercontent.com that v4.9.1 added.
     lines = set(_env_block().splitlines())
     for expected in (
         "DISABLE_TELEMETRY=true",
@@ -127,6 +131,7 @@ def test_onyx_makes_no_outbound_calls_outside_aws_by_default():
         "LITELLM_LOCAL_MODEL_COST_MAP=True",
         "HF_HUB_OFFLINE=1",
         "TRANSFORMERS_OFFLINE=1",
+        "ONYX_AIRGAPPED=true",
     ):
         assert expected in lines, expected
 
@@ -156,9 +161,10 @@ def test_every_curl_and_wget_target_is_a_literal_imds_or_loopback_url():
             assert url.startswith(allowed), f"non-local curl/wget target {url!r} in {line!r}"
 
 
-# --- LLM Environment Variable Injection. Onyx v4.9.0 streams every LitellmLLM.invoke call
-# while injection is on, which takes Bedrock's rejection of thinking={"type": "disabled"} on
-# Claude Sonnet 5.5 past Onyx's retry ladder and fails POST /api/search with HTTP 400.
+# --- LLM Environment Variable Injection. Onyx streams every LitellmLLM.invoke call while
+# injection is on, which takes a provider's rejection of a reasoning parameter past Onyx's
+# retry ladder (on v4.9.0, thinking={"type": "disabled"} on Claude Sonnet 5.5 failed
+# POST /api/search with HTTP 400). User data turns it off unless an admin set it.
 
 ENV_INJECTION_EXEC = "exec -T api_server python - <<'PY'"
 

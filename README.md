@@ -40,11 +40,12 @@ At boot and in normal operation the instance connects only to AWS services: Amaz
 Onyx makes several outbound calls of its own by default. The stack turns each one off in `/opt/onyx/.env`:
 
 - anonymous usage telemetry to `telemetry.onyx.app` (`DISABLE_TELEMETRY=true`);
-- the recommended-models list from GitHub every 30 minutes (`AUTO_LLM_CONFIG_URL` empty);
+- the recommended-models list from GitHub every 30 minutes (`AUTO_LLM_CONFIG_URL` empty, and `ONYX_AIRGAPPED=true`);
+- the model catalog (context windows, prices, capabilities) from GitHub, which Onyx otherwise prefers over the copy in the image (`ONYX_AIRGAPPED=true`; Onyx then uses the catalog it ships with);
 - the disposable-email domain list from GitHub at sign-up (`DISPOSABLE_EMAIL_DOMAINS_URL` empty; Onyx then uses its short built-in list);
 - LiteLLM's model price map from GitHub (`LITELLM_LOCAL_MODEL_COST_MAP=True`);
 - Hugging Face Hub checks when the embedding model and tokenizers load (`HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`). Embedding models therefore come only from the AMI cache: to use a different self-hosted embedding model, remove these two lines from `.env` and restart Onyx, or pick a cloud embedding provider.
-- The release-notes fetch from GitHub has no setting in Onyx v4.9.0, so the compose file resolves `raw.githubusercontent.com` to the `api_server` container's own loopback. The in-app release-notes notifications are therefore not shown.
+- The release-notes fetch from GitHub has no setting in Onyx v4.9.9, so the compose file resolves `raw.githubusercontent.com` to the `api_server` container's own loopback. The in-app release-notes notifications are therefore not shown.
 
 Data leaves AWS only when you configure it: connectors (Google Drive, Slack, web pages and so on) connect to the systems you choose with the credentials you provide, and other LLM providers, web search, URL-opening tools, MCP servers or SSO providers you add are contacted as configured. Email goes from SES to its recipients. No telemetry or customer data is sent to FOSSonCloud or Ordinary Experts.
 
@@ -101,7 +102,7 @@ Aurora and ElastiCache instance classes are also parameters; the defaults are su
 - The code interpreter container mounts the host Docker socket to launch sandboxed executors, as upstream ships it. Access to the Docker socket is equivalent to root on the instance. This is acceptable because the instance is single-tenant and holds no state, but treat anyone who can run code through Onyx as having root on the instance.
 - All generated credentials (database, SMTP, Onyx application secrets) live in Secrets Manager and are read by the instance at boot. Nothing is written into the template or stack parameters.
 - Access to S3 and OpenSearch uses the instance role only. There are no static access keys for either, and the OpenSearch domain's access policy grants only that role.
-- Onyx's "LLM Environment Variable Injection" (Admin > Security > Network Safety) is turned off at first boot. With it on, an LLM provider's custom settings that have no LiteLLM argument are copied into the process environment during calls; the seeded Bedrock provider has none, and on Onyx v4.9.0 the setting also breaks search with Claude Sonnet 5.5. An admin who adds a provider that needs it can turn it back on; the stack never changes a value an admin has set.
+- Onyx's "LLM Environment Variable Injection" (Admin > Security > Network Safety) is turned off at first boot. With it on, an LLM provider's custom settings that have no LiteLLM argument are copied into the process environment during calls; the seeded Bedrock provider has none. With it on, Onyx also streams calls that would otherwise not stream, and a model's rejection of a reasoning parameter then fails the request instead of being retried without it (on Onyx v4.9.0 this broke search with Claude Sonnet 5.5; v4.9.9 sends Sonnet 5.5 a parameter it accepts). An admin who adds a provider that needs it can turn it back on; the stack never changes a value an admin has set.
 - No SSH key pair is required (`AsgKeyName` is optional and empty by default). Shell access is through AWS Systems Manager Session Manager.
 
 ## Operations

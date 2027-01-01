@@ -9,7 +9,7 @@ set -euxo pipefail
 SCRIPT_VERSION=1.15.0
 SCRIPT_PREINSTALL=debian_13_preinstall.sh
 SCRIPT_POSTINSTALL=debian_13_postinstall.sh
-ONYX_VERSION=v4.9.0
+ONYX_VERSION=v4.9.9
 CODE_INTERPRETER_VERSION=0.4.8
 
 # preinstall steps

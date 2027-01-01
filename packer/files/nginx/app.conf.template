@@ -1,5 +1,5 @@
 # Onyx on AWS nginx config. Derived from upstream
-# deployment/data/nginx/app.conf.template.no-letsencrypt (Onyx v4.9.0):
+# deployment/data/nginx/app.conf.template.no-letsencrypt (Onyx v4.9.9):
 # TLS terminates at the ALB, so only the port-80 server block is kept and the
 # optional MCP includes are removed.
 server_tokens off;

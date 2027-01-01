@@ -81,3 +81,17 @@ Pre-checks before deploy:
 | Full integration suite on that instance | 21 passed, 1 failed (search 500, readiness gap above); search passed on retry. `test_seeded_provider_offers_more_than_one_model` PASS. |
 | Redeploy with the model-server readiness wait | `UPDATE_COMPLETE`; instance `i-02c8a25dc62d2910c` (new AMI). Full integration suite run immediately after the deploy returned: **22 passed, 0 failed** in 1 min 46 s (health, API incl. multi-model provider, indexing + search, five Playwright workflows). Boot log on this instance: `nginx is ready`, `Onyx API … is ready`, `Onyx web UI is ready`, `onyx-inference_model_server-1 is healthy`, `onyx-indexing_model_server-1 is healthy`, `seed_bedrock: provider 'Amazon Bedrock' already has all 14 model(s); nothing to do`, `Signaling CloudFormation (success=0)`. |
 
+
+## Onyx v4.9.9 (2027-01-01, still 1.0.0)
+
+Upstream v4.9.0..v4.9.9: 57 release-branch commits, no Alembic migrations, same code-interpreter (0.4.8) and default embedding model. Ported: nginx `1.30.7-alpine` (upstream CVE bump). Not ported: the bundled OpenSearch bump to 3.10.1 (a JDK CVE in the self-hosted image; the managed domain stays `OpenSearch_3.5`, and 3.10 is not offered by OpenSearch Service). New outbound call: `onyx/llm/model_catalog.py` fetches each provider's model catalog from GitHub on `find_model_obj` lookups (v4.9.1, #15684); `ONYX_AIRGAPPED=true` (new in v4.9.1) stops it and the recommended-models sync, and is now in `.env`. The seed's and the injection step's upstream functions are unchanged.
+
+| Item | Result |
+|---|---|
+| `make test-unit` | 85 passed |
+| Dev AMI | `ami-0e996ce7e395f779f` (`…-1.0.0-20270101-0940`); scan 0 BLOCK / 0 REVIEW / 53 WARN |
+| Deploy `oe-patterns-onyx-dylan499` | `CREATE_COMPLETE` in 20.5 min; containers `onyx-backend/web-server/model-server:v4.9.9`, `nginx:1.30.7-alpine`, `code-interpreter:0.4.8`; `ONYX_AIRGAPPED=true` in `api_server` and `background` |
+| Integration tests | 22/22 (health, API, five Playwright workflows incl. Bedrock chat, indexing + search) |
+| Log leak check | exit 0 after boot and again after the tests |
+| Search, default model (`global.anthropic.claude-sonnet-5-5`) | `POST /api/search` 200 with LLM Environment Variable Injection off (as user data leaves it), forced on through `PUT /api/admin/security`, and off again. A LiteLLM spy in `api_server` showed the five helper calls per search sending `thinking: {"type": "between_tools"}` and succeeding, streamed with injection on and not streamed with it off; 0 `Provider rejected` / `BadRequestError` lines in the app log group. Step kept: harmless for the seeded provider, and it keeps the retry ladder in front of the next rejected reasoning parameter. |
+| Egress (VPC flow logs + Route 53 Resolver query logging on the stack VPC from before the instance launched) | Boot, idle, API and UI tests, chat and search: 18 distinct names resolved, all `*.amazonaws.com` or `inspector2-telemetry.us-east-1.api.aws`; 95 outbound public destinations, all in AWS ranges. The only non-AWS traffic of the whole run (4 names, 4 addresses, 22:20:24–22:22:18 UTC) was the indexing test's web connector crawling `docs.onyx.app` and the page assets its headless browser loaded. 0 `Remote catalog fetch failed` / `Failed to fetch LLM config` lines. |

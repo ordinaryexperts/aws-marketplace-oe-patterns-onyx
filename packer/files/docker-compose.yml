@@ -1,7 +1,7 @@
 # Onyx on AWS — pattern-owned Docker Compose file.
 #
 # Derived from upstream deployment/docker_compose/docker-compose.template.yml
-# (Onyx v4.9.0) with the bundled data services removed: PostgreSQL, OpenSearch,
+# (Onyx v4.9.9) with the bundled data services removed: PostgreSQL, OpenSearch,
 # Redis, MinIO/SeaweedFS, and certbot are replaced by Aurora, Amazon OpenSearch
 # Service, ElastiCache, S3, and the ALB. nginx stays as the single ALB target
 # so /api and / can be routed to the two app containers.
@@ -41,7 +41,7 @@ services:
     depends_on:
       - inference_model_server
     restart: unless-stopped
-    # Onyx v4.9.0 fetches release notes from raw.githubusercontent.com when the web UI polls
+    # Onyx v4.9.9 fetches release notes from raw.githubusercontent.com when the web UI polls
     # notifications, and has no setting to turn that off. Resolving the host to the container's
     # own loopback keeps the fetch local (it fails at once and is retried hourly).
     extra_hosts:
@@ -171,7 +171,7 @@ services:
     logging: *awslogs
 
   nginx:
-    image: nginx:1.25.5-alpine
+    image: nginx:1.30.7-alpine
     pull_policy: never
     env_file:
       - /opt/onyx/.env

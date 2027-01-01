@@ -110,6 +110,7 @@ DISPOSABLE_EMAIL_DOMAINS_URL=
 LITELLM_LOCAL_MODEL_COST_MAP=True
 HF_HUB_OFFLINE=1
 TRANSFORMERS_OFFLINE=1
+ONYX_AIRGAPPED=true
 EOF
 chmod 600 /opt/onyx/.env
 umask 022
@@ -171,12 +172,11 @@ fi
 # Turn off Onyx's "LLM Environment Variable Injection" (Admin > Security > Network Safety)
 # unless an admin has already set it either way. The seeded Bedrock provider's only
 # custom_config key (AWS_REGION_NAME) maps to a LiteLLM argument, so injection does nothing
-# for it. But in Onyx v4.9.0 it makes every non-streaming LLM call (LitellmLLM.invoke) stream
-# instead, and a provider error raised while reading a stream bypasses Onyx's retry ladder for
-# rejected reasoning parameters. Bedrock rejects the thinking={"type": "disabled"} that v4.9.0
-# sends to Claude Sonnet 5.5 for reasoning-off calls, so without this POST /api/search (query
-# expansion) fails with HTTP 400 on the default model. With it, Onyx retries without the
-# parameter and search works. Non-fatal, like the seed.
+# for it, while with it on every non-streaming LLM call (LitellmLLM.invoke) streams instead,
+# and a provider error raised while reading a stream bypasses Onyx's retry ladder for rejected
+# reasoning parameters. Onyx v4.9.0 sent Claude Sonnet 5.5 a thinking type Bedrock rejects,
+# which made POST /api/search fail with HTTP 400 that way; v4.9.2 and later send an accepted
+# type, so this is now a safeguard for the next rejected parameter. Non-fatal, like the seed.
 if [ $success -eq 0 ]; then
     if ! docker compose -f /opt/onyx/docker-compose.yml exec -T api_server python - <<'PY'
 from onyx.db.engine.sql_engine import SqlEngine, get_session_with_current_tenant
@@ -196,7 +196,7 @@ else:
     print(f"llm_env_injection: left as an admin set it ({current})")
 PY
     then
-        echo "WARNING: could not turn off LLM Environment Variable Injection; search with Claude Sonnet 5.5 may fail until an admin turns it off under Admin > Security"
+        echo "WARNING: could not turn off LLM Environment Variable Injection; an admin can turn it off under Admin > Security"
     fi
 fi
 

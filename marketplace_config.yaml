@@ -118,7 +118,7 @@ long_description: |
 
   - At boot and in normal operation the instance connects only to AWS services. All software, including the container images and the embedding model, is in the AMI; nothing is downloaded at boot.
   - Chat requests send prompts and retrieved passages to Amazon Bedrock. They stay within AWS; Bedrock does not store or train on them. The default global. profile may process a request in any commercial AWS region; a geographic profile (us., eu., jp., au., in., ca.) stays within that geography.
-  - Onyx's own outbound calls are turned off: anonymous usage telemetry to telemetry.onyx.app, the model list, release notes and disposable-email list from GitHub, LiteLLM's price map, and Hugging Face Hub checks.
+  - Onyx's own outbound calls are turned off: anonymous usage telemetry to telemetry.onyx.app, the model list, model catalog, release notes and disposable-email list from GitHub, LiteLLM's price map, and Hugging Face Hub checks.
   - Data leaves AWS only when you configure it: connectors (for example Google Drive or Slack) connect to those services with credentials you provide, and other LLM providers, web search, MCP servers or SSO providers you add are contacted as configured. Email is delivered by SES to its recipients.
   - No telemetry or customer data is sent to FOSSonCloud.
 
